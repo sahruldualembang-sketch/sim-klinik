@@ -133,6 +133,8 @@ bash scripts/preflight-production.sh
 
 ## 10. Repo Git checkpoint
 
-- `git remote -v` → origin lokal bare `sim-klinik-origin.git`.
+- **GitHub:** `https://github.com/sahruldualembang-sketch/sim-klinik`
+  (private, branch `main`, remote `github`).
+- **Local bare:** `origin` → `~/Projects/sim-klinik-origin.git`.
 - Branch `main`. Commit checkpoint berisi kode, dokumentasi, `.gitignore`,
   `HANDOFF.md`. Tidak menyertakan secrets/data/runtime.
