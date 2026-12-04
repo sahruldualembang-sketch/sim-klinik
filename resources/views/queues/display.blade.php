@@ -1,5 +1,12 @@
 @php
     $groups = $visits->groupBy('polyclinic_id');
+    $calledData = $called ? [
+        'id' => $called->id,
+        'code' => $called->queue_code,
+        'poly' => $called->polyclinic?->name,
+        'doctor' => $called->doctor?->user?->name,
+        'called_at' => $called->called_at?->toISOString(),
+    ] : null;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -40,7 +47,12 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">Layar Antrean Ruang Tunggu</p>
                 </div>
             </div>
-            <div class="text-right">
+            <div class="flex flex-col items-end gap-1.5 text-right">
+                <button id="sound-toggle" type="button" onclick="setSound(!soundEnabled)"
+                        class="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70 transition hover:bg-white/10"
+                        title="Aktifkan/nonaktifkan suara pengumuman">
+                    <span id="sound-label">Suara: mati</span>
+                </button>
                 <p id="clock" class="text-[30px] font-extrabold leading-none tracking-[-0.04em]">{{ now()->format('H:i') }}</p>
                 <p id="date" class="mt-1 text-[10.5px] font-semibold text-white/40">{{ now()->locale('id')->translatedFormat('l, j F Y') }}</p>
             </div>
@@ -151,6 +163,84 @@
         updateClock();
         setInterval(updateClock, 1000);
         setTimeout(() => window.location.reload(), 20000);
+
+        // ---- Pengumuman suara (Web Speech API + beep) ----
+        const STORE_KEY = 'simKlinikLastAnnounced';
+        const SOUND_KEY = 'simKlinikSound';
+        const called = @json($calledData);
+
+        let soundEnabled = localStorage.getItem(SOUND_KEY) === '1';
+
+        function currentKey(c) {
+            return c ? (c.id + '|' + (c.called_at || '')) : null;
+        }
+
+        function speak(text) {
+            if (!('speechSynthesis' in window)) return;
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'id-ID';
+            u.rate = 0.95;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+        }
+
+        function beep() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.value = 0.08;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+                osc.stop(ctx.currentTime + 0.25);
+                setTimeout(() => ctx.close(), 400);
+            } catch (e) { /* autoplay diblokir; abaikan */ }
+        }
+
+        function announce(c) {
+            const poly = c.poly ? c.poly : '';
+            const target = c.doctor ? ('silakan menuju ' + c.doctor) : 'silakan masuk';
+            speak('Nomor antrean ' + c.code + (poly ? ', ' + poly : '') + ', ' + target + '.');
+        }
+
+        function updateSoundButton() {
+            const label = document.getElementById('sound-label');
+            if (label) label.textContent = soundEnabled ? 'Suara: on' : 'Suara: mati';
+        }
+
+        function checkAndAnnounce() {
+            if (!soundEnabled) return;
+            const key = currentKey(called);
+            if (!key) return;
+            if (localStorage.getItem(STORE_KEY) === key) return;
+            localStorage.setItem(STORE_KEY, key);
+            beep();
+            announce(called);
+        }
+
+        // setSound dipanggil lewat klik (user gesture) -> mengizinkan audio di browser
+        function setSound(on) {
+            soundEnabled = on;
+            localStorage.setItem(SOUND_KEY, on ? '1' : '0');
+            updateSoundButton();
+            if (!on) { if (window.speechSynthesis) window.speechSynthesis.cancel(); return; }
+            if (called) {
+                localStorage.setItem(STORE_KEY, currentKey(called));
+                beep();
+                announce(called);
+            } else {
+                speak('Suara pengumuman diaktifkan.');
+            }
+        }
+
+        updateSoundButton();
+        checkAndAnnounce();
     </script>
 </body>
 </html>
