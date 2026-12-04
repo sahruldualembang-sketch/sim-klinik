@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Support\LogOptions;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+
+class Prescription extends Model
+{
+    use LogsActivity;
+
+    protected $fillable = [
+        'no_resep', 'visit_id', 'doctor_id', 'status', 'notes', 'dispensed_by', 'dispensed_at',
+    ];
+
+    protected function casts(): array
+    {
+        return ['dispensed_at' => 'datetime'];
+    }
+
+    public static array $statusLabels = [
+        'menunggu' => 'Menunggu',
+        'diproses' => 'Diproses',
+        'siap' => 'Siap Diambil',
+        'diserahkan' => 'Diserahkan',
+        'batal' => 'Batal',
+    ];
+
+    public function visit(): BelongsTo
+    {
+        return $this->belongsTo(Visit::class);
+    }
+
+    public function doctor(): BelongsTo
+    {
+        return $this->belongsTo(Doctor::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(PrescriptionItem::class);
+    }
+
+    public function dispenser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dispensed_by');
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['status', 'notes'])
+            ->logOnlyDirty()
+            ->useLogName('resep')
+            ->setDescriptionForEvent(fn (string $event) => match ($event) {
+                'created' => 'Resep dibuat',
+                'updated' => 'Status resep diperbarui',
+                default => "Resep {$event}",
+            });
+    }
+}

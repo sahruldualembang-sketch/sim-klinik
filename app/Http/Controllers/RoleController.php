@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+class RoleController extends Controller
+{
+    public function index()
+    {
+        abort_unless(auth()->user()->can('roles.manage'), 403);
+
+        $roles = Role::query()->withCount('users')->orderBy('name')->get();
+        $permissions = Permission::query()->orderBy('name')->get();
+
+        $groups = $permissions->groupBy(fn (Permission $permission) => explode('.', $permission->name)[0]);
+        $labels = [
+            'dashboard' => 'Dashboard', 'patients' => 'Pasien', 'registrations' => 'Pendaftaran',
+            'queues' => 'Antrean', 'schedules' => 'Jadwal Dokter', 'medical-records' => 'Rekam Medis',
+            'vitals' => 'Tanda Vital', 'procedures' => 'Tindakan', 'prescriptions' => 'Resep',
+            'supporting' => 'Penunjang', 'invoices' => 'Kasir', 'reports' => 'Laporan',
+            'settings' => 'Pengaturan', 'users' => 'Pengguna', 'roles' => 'Hak Akses',
+            'integrations' => 'Integrasi', 'audit' => 'Audit',
+        ];
+
+        return view('users.roles', compact('roles', 'groups', 'labels'));
+    }
+
+    public function update(Request $request, Role $role)
+    {
+        abort_unless($request->user()->can('roles.manage'), 403);
+
+        $data = $request->validate([
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'exists:permissions,name'],
+        ]);
+
+        if ($role->name === 'admin') {
+            $role->syncPermissions(Permission::all());
+
+            return back()->with('warning', 'Peran Administrator selalu memiliki seluruh izin dan tidak dapat dikurangi.');
+        }
+
+        $role->syncPermissions($data['permissions'] ?? []);
+
+        activity('hak-akses')
+            ->causedBy($request->user())
+            ->withProperties(['role' => $role->name, 'count' => count($data['permissions'] ?? [])])
+            ->log('Memperbarui izin peran');
+
+        return back()->with('success', "Hak akses peran {$role->name} berhasil diperbarui.");
+    }
+}

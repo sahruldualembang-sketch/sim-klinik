@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class MedicalRecordRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('medical-records.update') ?? false;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'subjective' => ['nullable', 'string', 'max:5000'],
+            'objective' => ['nullable', 'string', 'max:5000'],
+            'assessment' => ['nullable', 'string', 'max:5000'],
+            'plan' => ['nullable', 'string', 'max:5000'],
+            'diagnosis' => ['nullable', 'string', 'max:255'],
+            'icd10_code' => ['nullable', 'string', 'max:12'],
+            'physical_exam' => ['nullable', 'string', 'max:5000'],
+            'disease_history' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'follow_up_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'status' => ['required', 'in:draft,final'],
+            'reason' => ['nullable', 'string', 'min:5', 'max:500'],
+        ];
+    }
+}

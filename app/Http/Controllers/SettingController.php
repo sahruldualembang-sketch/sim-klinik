@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ClinicSettingRequest;
+use App\Models\ClinicSetting;
+use App\Models\Doctor;
+use App\Models\Polyclinic;
+use App\Models\Service;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class SettingController extends Controller
+{
+    public function edit()
+    {
+        abort_unless(auth()->user()->can('settings.view'), 403);
+
+        $settings = ClinicSetting::query()->firstOrCreate([], [
+            'name' => 'Nama Klinik',
+            'rm_prefix' => 'RM',
+            'invoice_prefix' => 'INV',
+            'prescription_prefix' => 'RSP',
+            'queue_prefix' => 'A',
+            'timezone' => 'Asia/Jakarta',
+            'currency' => 'IDR',
+        ]);
+
+        $polyclinics = Polyclinic::query()->withCount(['doctors', 'visits'])->orderBy('sort_order')->get();
+        $services = Service::query()->orderBy('category')->orderBy('name')->get();
+        $doctors = Doctor::query()
+            ->with(['user', 'polyclinic'])
+            ->withCount('schedules')
+            ->orderBy('id')
+            ->get();
+        $doctorUsers = User::query()
+            ->role('dokter')
+            ->whereDoesntHave('doctor')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
+
+        return view('settings.edit', compact('settings', 'polyclinics', 'services', 'doctors', 'doctorUsers', 'days'));
+    }
+
+    public function update(ClinicSettingRequest $request)
+    {
+        $settings = ClinicSetting::query()->firstOrCreate([]);
+        $data = $request->validated();
+
+        if ($request->hasFile('logo')) {
+            $data['logo_path'] = $request->file('logo')->store('clinic', 'public');
+        }
+
+        $settings->update($data);
+
+        activity('pengaturan')
+            ->causedBy($request->user())
+            ->withProperties(['name' => $settings->name])
+            ->log('Memperbarui pengaturan klinik');
+
+        return back()->with('success', 'Pengaturan klinik berhasil disimpan.');
+    }
+
+    public function storePolyclinic(Request $request)
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:10', 'alpha_num', 'unique:polyclinics,code'],
+            'name' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'sort_order' => ['nullable', 'integer', 'between:0,99'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        Polyclinic::query()->create($data + ['is_active' => true, 'color' => $data['color'] ?? '#4f46e5']);
+
+        return back()->with('success', 'Poli baru berhasil ditambahkan.');
+    }
+
+    public function updatePolyclinic(Request $request, Polyclinic $polyclinic)
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:10', 'alpha_num', Rule::unique('polyclinics', 'code')->ignore($polyclinic->id)],
+            'name' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'sort_order' => ['nullable', 'integer', 'between:0,99'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $polyclinic->update($data + ['is_active' => $request->boolean('is_active')]);
+
+        return back()->with('success', 'Data poli berhasil diperbarui.');
+    }
+
+    public function destroyPolyclinic(Polyclinic $polyclinic)
+    {
+        abort_unless(auth()->user()->can('settings.manage'), 403);
+
+        if ($polyclinic->visits()->exists() || $polyclinic->doctors()->exists()) {
+            return back()->with('error', 'Poli masih memiliki dokter atau riwayat kunjungan. Nonaktifkan saja untuk menjaga integritas data.');
+        }
+
+        $polyclinic->delete();
+
+        return back()->with('success', 'Poli berhasil dihapus.');
+    }
+
+    public function storeService(Request $request)
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:20', 'alpha_dash', 'unique:services,code'],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => ['required', 'in:konsultasi,tindakan,lab,radiologi,lainnya'],
+            'price' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'unit' => ['nullable', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        Service::query()->create($data + ['is_active' => true, 'unit' => $data['unit'] ?? 'kali']);
+
+        return back()->with('success', 'Layanan baru berhasil ditambahkan.');
+    }
+
+    public function updateService(Request $request, Service $service)
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('services', 'code')->ignore($service->id)],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => ['required', 'in:konsultasi,tindakan,lab,radiologi,lainnya'],
+            'price' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'unit' => ['nullable', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $service->update($data + ['is_active' => $request->boolean('is_active')]);
+
+        return back()->with('success', 'Layanan berhasil diperbarui.');
+    }
+
+    public function destroyService(Service $service)
+    {
+        abort_unless(auth()->user()->can('settings.manage'), 403);
+
+        if ($service->procedures()->exists()) {
+            $service->update(['is_active' => false]);
+
+            return back()->with('warning', 'Layanan sudah digunakan pada riwayat tindakan, sehingga dinonaktifkan (tidak dihapus).');
+        }
+
+        $service->delete();
+
+        return back()->with('success', 'Layanan berhasil dihapus.');
+    }
+}
