@@ -148,11 +148,14 @@ class PortalTest extends TestCase
     {
         $doctor = $this->doctor();
 
+        // Kuota Sabtu 12, hari lain 20 (ClinicSeeder).
+        $expectedQuota = today()->dayOfWeek === 6 ? 12 : 20;
+
         $this->getJson('/reservasi/jadwal?doctor_id='.$doctor->id.'&date='.today()->toDateString())
             ->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('quota', 20)
-            ->assertJsonPath('remaining', 20);
+            ->assertJsonPath('quota', $expectedQuota)
+            ->assertJsonPath('remaining', $expectedQuota);
     }
 
     public function test_konfirmasi_tanpa_session_redirect_ke_form(): void

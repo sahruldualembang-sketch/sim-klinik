@@ -197,4 +197,32 @@
             <div class="border-t border-line px-4 py-3">{{ $visits->links() }}</div>
         @endif
     </div>
+    @push('scripts')
+    <script>
+        // Bunyi singkat saat operator menekan tombol Panggil (user gesture,
+        // jadi AudioContext diizinkan browser). Tidak mengubah logika antrean.
+        document.querySelectorAll('form[action*="/berikutnya"], form[action*="/panggil"]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    const ctx = new Ctx();
+                    if (ctx.state === 'suspended') ctx.resume();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    const t = ctx.currentTime;
+                    osc.frequency.setValueAtTime(880, t);
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+                    osc.start(t);
+                    osc.stop(t + 0.25);
+                } catch (e) { /* audio tidak tersedia; abaikan */ }
+            });
+        });
+    </script>
+    @endpush
 </x-app-layout>
