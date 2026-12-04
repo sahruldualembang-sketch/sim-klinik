@@ -6,6 +6,17 @@
         if (count($initialItems) === 0) {
             $initialItems = [['medicine_name' => '', 'dosage' => '', 'usage_rule' => '', 'quantity' => 1, 'unit' => 'tablet', 'notes' => '']];
         }
+        // Kata alergi pasien untuk peringatan client-side (N-2): dipisah koma,
+        // minimal 4 huruf, "Tidak ada" diabaikan — sama seperti aturan server.
+        $allergyWords = [];
+        if ($selectedVisit?->patient?->allergies) {
+            foreach (explode(',', $selectedVisit->patient->allergies) as $part) {
+                $word = trim($part);
+                if (mb_strlen($word) >= 4 && ! str_contains(mb_strtolower($word), 'tidak ada')) {
+                    $allergyWords[] = $word;
+                }
+            }
+        }
     @endphp
 
     <x-page-header title="Buat Resep" subtitle="Tuliskan obat, dosis, dan aturan pakai untuk pasien.">
@@ -14,27 +25,46 @@
         </x-slot>
     </x-page-header>
 
+    <script>
+        // Data form resep (Alpine) didefinisikan di <script>, bukan inline di
+        // atribut x-data: string JS berisi kutip tunggal (mis. '\\$&', 'i')
+        // akan memutus atribut x-data dan bocor sebagai teks di halaman.
+        function resepForm(initialItems, allergies, isRepeatable) {
+            return {
+                items: initialItems,
+                templates: {
+                    umum: [
+                        { medicine_name: "Paracetamol 500 mg", dosage: "3 x 1 tablet", usage_rule: "Bila demam atau nyeri", quantity: 10, unit: "tablet", notes: "" },
+                        { medicine_name: "Ambroxol 30 mg", dosage: "3 x 1 tablet", usage_rule: "Sesudah makan", quantity: 10, unit: "tablet", notes: "" }
+                    ],
+                    gigi: [
+                        { medicine_name: "Asam Mefenamat 500 mg", dosage: "3 x 1 tablet", usage_rule: "Sesudah makan", quantity: 6, unit: "tablet", notes: "" },
+                        { medicine_name: "Amoxicillin 500 mg", dosage: "3 x 1 kapsul", usage_rule: "Habiskan sesuai aturan", quantity: 15, unit: "kapsul", notes: "" }
+                    ],
+                    anak: [
+                        { medicine_name: "Paracetamol Sirup 120 mg/5 ml", dosage: "3 x 1 sendok teh", usage_rule: "Bila demam", quantity: 1, unit: "botol", notes: "" },
+                        { medicine_name: "Zinc 20 mg", dosage: "1 x 1 tablet", usage_rule: "Malam hari", quantity: 10, unit: "tablet", notes: "" }
+                    ]
+                },
+                addItem() { this.items.push({ medicine_name: "", dosage: "", usage_rule: "", quantity: 1, unit: "tablet", notes: "" }); },
+                removeItem(index) { if (this.items.length > 1) this.items.splice(index, 1); },
+                applyTemplate(key) { this.items = JSON.parse(JSON.stringify(this.templates[key])); },
+                isRepeatable: isRepeatable,
+                allergies: allergies,
+                allergyFor(name) {
+                    if (!name || !this.allergies.length) return '';
+                    const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    for (const word of this.allergies) {
+                        if (new RegExp('\\b' + escape(word) + '\\b', 'i').test(name)) return word;
+                    }
+                    return '';
+                }
+            };
+        }
+    </script>
+
     <form method="POST" action="{{ route('prescriptions.store') }}" class="grid grid-cols-1 gap-4 xl:grid-cols-3"
-          x-data='{
-              items: @json($initialItems),
-              templates: {
-                  umum: [
-                      { medicine_name: "Paracetamol 500 mg", dosage: "3 x 1 tablet", usage_rule: "Bila demam atau nyeri", quantity: 10, unit: "tablet", notes: "" },
-                      { medicine_name: "Ambroxol 30 mg", dosage: "3 x 1 tablet", usage_rule: "Sesudah makan", quantity: 10, unit: "tablet", notes: "" }
-                  ],
-                  gigi: [
-                      { medicine_name: "Asam Mefenamat 500 mg", dosage: "3 x 1 tablet", usage_rule: "Sesudah makan", quantity: 6, unit: "tablet", notes: "" },
-                      { medicine_name: "Amoxicillin 500 mg", dosage: "3 x 1 kapsul", usage_rule: "Habiskan sesuai aturan", quantity: 15, unit: "kapsul", notes: "" }
-                  ],
-                  anak: [
-                      { medicine_name: "Paracetamol Sirup 120 mg/5 ml", dosage: "3 x 1 sendok teh", usage_rule: "Bila demam", quantity: 1, unit: "botol", notes: "" },
-                      { medicine_name: "Zinc 20 mg", dosage: "1 x 1 tablet", usage_rule: "Malam hari", quantity: 10, unit: "tablet", notes: "" }
-                  ]
-              },
-              addItem() { this.items.push({ medicine_name: "", dosage: "", usage_rule: "", quantity: 1, unit: "tablet", notes: "" }); },
-              removeItem(index) { if (this.items.length > 1) this.items.splice(index, 1); },
-              applyTemplate(key) { this.items = JSON.parse(JSON.stringify(this.templates[key])); }
-          }'>
+          x-data='resepForm(@json($initialItems), @json($allergyWords), {{ old('is_repeatable') ? 'true' : 'false' }})'>
         @csrf
 
         <div class="space-y-4 xl:col-span-2">
@@ -91,6 +121,9 @@
                                 <div class="sm:col-span-6">
                                     <label class="label">Nama obat <span class="text-danger">*</span></label>
                                     <input type="text" x-model="item.medicine_name" :name="'items['+index+'][medicine_name]'" class="input" required placeholder="Nama obat & kekuatan">
+                                    <p x-show="allergyFor(item.medicine_name)" class="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] font-bold leading-snug text-amber-700">
+                                        Peringatan alergi: obat ini mengandung “<span x-text="allergyFor(item.medicine_name)"></span>” — alergi pasien. Pertimbangkan obat pengganti.
+                                    </p>
                                 </div>
                                 <div class="sm:col-span-3">
                                     <label class="label">Dosis</label>
@@ -123,6 +156,23 @@
                 <div class="mt-4">
                     <label for="notes" class="label">Catatan resep</label>
                     <textarea id="notes" name="notes" rows="2" class="input" placeholder="Contoh: diminum setelah makan, habiskan sesuai aturan.">{{ old('notes') }}</textarea>
+                    @error('notes') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="mt-4 rounded-xl border border-line bg-[#fafbfe] p-3.5">
+                    <label class="flex cursor-pointer items-start gap-2.5">
+                        <input type="checkbox" name="is_repeatable" value="1" x-model="isRepeatable" class="mt-0.5 h-4 w-4 accent-indigo-600" @checked(old('is_repeatable'))>
+                        <span>
+                            <span class="text-[11.5px] font-bold text-ink">Boleh diulang (iter)</span>
+                            <span class="block text-[10px] font-medium leading-snug text-muted">Resep dapat ditebus ulang di apotek luar sebanyak jumlah pengulangan yang diizinkan.</span>
+                        </span>
+                    </label>
+                    <div x-show="isRepeatable" class="mt-3 flex items-center gap-2">
+                        <label for="repeat_count" class="label mb-0">Jumlah pengulangan</label>
+                        <input type="number" id="repeat_count" name="repeat_count" value="{{ old('repeat_count', 1) }}" min="1" max="5" class="input w-20">
+                        <span class="text-[10px] font-medium text-faint">kali (maks. 5)</span>
+                    </div>
+                    @error('repeat_count') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
                 </div>
             </div>
 

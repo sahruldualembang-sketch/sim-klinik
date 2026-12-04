@@ -94,6 +94,26 @@
             </div>
         @endif
 
+        <div class="box">
+            <div class="label">Iterasi</div>
+            <div>{{ $prescription->is_repeatable ? 'Boleh diulang ×'.$prescription->repeat_count : 'Tidak boleh diulang' }}</div>
+        </div>
+
+        @if (! empty($qrCode ?? null))
+            <table style="width: 100%; margin-top: 16px;">
+                <tr>
+                    <td style="width: 120px;">
+                        <img src="data:image/png;base64,{{ $qrCode }}" style="width: 120px; height: 120px;" alt="QR verifikasi resep">
+                    </td>
+                    <td style="vertical-align: middle; padding-left: 12px;">
+                        <div style="font-size: 10px; font-weight: bold;">Verifikasi keaslian resep</div>
+                        <div class="muted" style="margin-top: 3px;">Pindai untuk verifikasi keaslian resep.</div>
+                        <div class="muted">Apotek dapat memindai kode ini untuk memastikan resep ini diterbitkan oleh klinik.</div>
+                    </td>
+                </tr>
+            </table>
+        @endif
+
         <div class="signature">
             <div class="muted">{{ $clinic->name ?? 'Klinik' }}, {{ $prescription->created_at->locale('id')->translatedFormat('j F Y') }}</div>
             <div class="line">{{ $prescription->doctor->user->name ?? 'Dokter' }}</div>

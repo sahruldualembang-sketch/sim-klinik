@@ -60,6 +60,7 @@
                     trend-type="up"
                     hint="pasien sedang dalam alur layanan"
                 />
+                @if ($showFinance)
                 <x-stat-card
                     label="Pendapatan hari ini"
                     :value="'Rp '.number_format($revenueToday / 1000000, 1, ',', '.') . ' jt'"
@@ -76,6 +77,7 @@
                     trend-type="down"
                     hint="dari total tagihan hari ini"
                 />
+                @endif
             </div>
 
             <!-- Visit trend -->

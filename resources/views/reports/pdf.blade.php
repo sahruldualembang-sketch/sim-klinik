@@ -34,7 +34,7 @@
                 <div class="muted">SIP: {{ $clinic->sip_number ?? '-' }}</div>
             </td>
             <td style="width: 40%;">
-                <div class="title">LAPORAN {{ strtoupper(['visits' => 'KUNJUNGAN', 'revenue' => 'PENDAPATAN', 'services' => 'LAYANAN'][$type] ?? 'OPERASIONAL') }}</div>
+                <div class="title">LAPORAN {{ strtoupper(['visits' => 'KUNJUNGAN', 'revenue' => 'PENDAPATAN', 'services' => 'LAYANAN', 'finance' => 'KEUANGAN'][$type] ?? 'OPERASIONAL') }}</div>
                 <div class="meta">{{ $from->locale('id')->translatedFormat('j F Y') }} – {{ $to->locale('id')->translatedFormat('j F Y') }}</div>
                 <div class="meta">Dicetak {{ now()->locale('id')->translatedFormat('j F Y, H:i') }}</div>
             </td>
@@ -56,7 +56,47 @@
         </tr>
     </table>
 
-    @if ($type === 'revenue')
+    @if ($type === 'finance')
+        <h3 style="margin-top: 12px;">Pendapatan per kasir</h3>
+        <table class="data">
+            <thead><tr><th>Kasir</th><th class="center">Pembayaran</th><th class="right">Total</th></tr></thead>
+            <tbody>
+                @foreach ($finance['by_cashier'] as $row)
+                    <tr><td>{{ $row['name'] }}</td><td class="center">{{ $row['count'] }}</td><td class="right">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 12px;">Pendapatan per shift (Pagi 00.00–12.00, Siang 12.00–24.00)</h3>
+        <table class="data">
+            <thead><tr><th>Tanggal</th><th>Shift</th><th class="center">Pembayaran</th><th class="right">Total</th></tr></thead>
+            <tbody>
+                @foreach ($finance['by_shift'] as $row)
+                    <tr><td>{{ \Carbon\Carbon::parse($row['date'])->locale('id')->translatedFormat('j F Y') }}</td><td>{{ $row['label'] }}</td><td class="center">{{ $row['count'] }}</td><td class="right">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 12px;">Rekap diskon (total Rp {{ number_format($finance['total_discount'], 0, ',', '.') }})</h3>
+        <table class="data">
+            <thead><tr><th>No. Tagihan</th><th>Pasien</th><th>Tanggal</th><th class="right">Diskon</th><th class="right">Grand Total</th></tr></thead>
+            <tbody>
+                @foreach ($finance['discounts'] as $row)
+                    <tr><td>{{ $row['no_invoice'] }}</td><td>{{ $row['patient'] }}</td><td>{{ $row['date'] }}</td><td class="right">Rp {{ number_format($row['discount'], 0, ',', '.') }}</td><td class="right">Rp {{ number_format($row['grand_total'], 0, ',', '.') }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 12px;">Piutang menua (total Rp {{ number_format($finance['total_outstanding'], 0, ',', '.') }})</h3>
+        <table class="data">
+            <thead><tr><th>Umur Tagihan</th><th class="center">Jumlah Tagihan</th><th class="right">Total Sisa</th></tr></thead>
+            <tbody>
+                @foreach ($finance['aging'] as $row)
+                    <tr><td>{{ $row['bucket'] }}</td><td class="center">{{ $row['count'] }}</td><td class="right">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    @elseif ($type === 'revenue')
         <table class="data">
             <thead><tr><th>Tanggal</th><th class="center">Kunjungan</th><th class="right">Pendapatan</th></tr></thead>
             <tbody>

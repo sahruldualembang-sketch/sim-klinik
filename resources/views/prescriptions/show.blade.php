@@ -86,6 +86,16 @@
                         </div>
                     @endif
 
+                    <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-[#fafbfe] px-4 py-3">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-faint">Iterasi resep</p>
+                        @if ($prescription->is_repeatable)
+                            <p class="text-[11px] font-bold text-ink">Boleh diulang ×{{ $prescription->repeat_count }}</p>
+                            <p class="text-[10px] font-medium text-muted">Resep ini dapat ditebus ulang {{ $prescription->repeat_count }} kali di apotek luar.</p>
+                        @else
+                            <p class="text-[11px] font-bold text-ink">Tidak boleh diulang</p>
+                        @endif
+                    </div>
+
                     <div class="mt-8 flex justify-end">
                         <div class="text-center">
                             <p class="text-[9.5px] font-medium text-faint">{{ setting('name') }}, {{ $prescription->created_at?->locale('id')->translatedFormat('j F Y') }}</p>

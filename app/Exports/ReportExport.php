@@ -33,6 +33,24 @@ class ReportExport implements FromCollection, ShouldAutoSize, WithColumnWidths, 
                 $row['qty'],
                 $row['revenue'],
             ]),
+            'finance' => collect()
+                ->concat([['Per Kasir', '', '', '']])
+                ->concat($this->report['finance']['by_cashier']->map(fn ($row) => [
+                    'Per Kasir', $row['name'], $row['count'], $row['amount'],
+                ]))
+                ->concat([['', '', '', ''], ['Per Shift', '', '', '']])
+                ->concat($this->report['finance']['by_shift']->map(fn ($row) => [
+                    'Per Shift', $row['date'].' '.$row['label'], $row['count'], $row['amount'],
+                ]))
+                ->concat([['', '', '', ''], ['Rekap Diskon', '', '', '']])
+                ->concat($this->report['finance']['discounts']->map(fn ($row) => [
+                    'Rekap Diskon', $row['no_invoice'].' — '.$row['patient'], $row['date'], $row['discount'],
+                ]))
+                ->concat([['Rekap Diskon', 'TOTAL DISKON', '', $this->report['finance']['total_discount']]])
+                ->concat([['', '', '', ''], ['Piutang Menua', '', '', '']])
+                ->concat($this->report['finance']['aging']->map(fn ($row) => [
+                    'Piutang Menua', $row['bucket'], $row['count'], $row['amount'],
+                ])),
             default => $this->report['visits']->map(fn ($visit) => [
                 $visit->no_kunjungan,
                 $visit->visit_date?->format('d/m/Y'),
@@ -52,6 +70,7 @@ class ReportExport implements FromCollection, ShouldAutoSize, WithColumnWidths, 
         return match ($this->report['type']) {
             'revenue' => ['Tanggal', 'Jumlah Kunjungan', 'Pendapatan (IDR)'],
             'services' => ['Layanan / Tindakan', 'Kategori', 'Qty', 'Pendapatan (IDR)'],
+            'finance' => ['Bagian', 'Keterangan', 'Jumlah', 'Total (IDR)'],
             default => ['No. Kunjungan', 'Tanggal', 'No. RM', 'Pasien', 'Poli', 'Dokter', 'Status', 'Total Tagihan', 'Dibayar'],
         };
     }
@@ -61,6 +80,7 @@ class ReportExport implements FromCollection, ShouldAutoSize, WithColumnWidths, 
         return match ($this->report['type']) {
             'revenue' => 'Pendapatan',
             'services' => 'Layanan',
+            'finance' => 'Keuangan',
             default => 'Kunjungan',
         };
     }

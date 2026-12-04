@@ -109,10 +109,16 @@ class DashboardController extends Controller
             'unpaid_amount' => (float) $invoicesToday->whereIn('status', ['belum_bayar', 'sebagian'])->sum('grand_total'),
         ];
 
+        // D-2: widget keuangan hanya untuk peran yang berhak melihat angka
+        // keuangan (admin, kasir, pemilik). Peran lain tetap melihat antrean,
+        // jadwal, dan tren kunjungan tanpa angka keuangan apa pun.
+        $showFinance = auth()->user()?->hasAnyRole(['admin', 'kasir', 'pemilik']) ?? false;
+
         return view('dashboard', compact(
             'visitsToday', 'visitsYesterday', 'activeQueue', 'completedToday', 'patientsTotal',
             'newPatientsMonth', 'revenueToday', 'revenueChange', 'visitChange', 'trend', 'trendMax',
-            'polyStats', 'schedules', 'queueList', 'recentActivities', 'growth', 'paymentSummary'
+            'polyStats', 'schedules', 'queueList', 'recentActivities', 'growth', 'paymentSummary',
+            'showFinance'
         ));
     }
 

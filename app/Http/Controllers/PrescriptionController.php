@@ -10,7 +10,9 @@ use App\Services\DocumentNumberService;
 use App\Support\DoctorDataScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class PrescriptionController extends Controller
 {
@@ -80,12 +82,25 @@ class PrescriptionController extends Controller
             return back()->withInput()->with('error', 'Kunjungan dibatalkan. Resep tidak dapat dibuat.');
         }
 
+        // Peringatan alergi server-side (N-2): tolak bila ada nama obat yang
+        // cocok dengan alergi pasien. Pencocokan kata utuh (word boundary),
+        // case-insensitive; kata alergi di bawah 4 huruf dan "Tidak ada" diabaikan.
+        if ($allergy = $this->findAllergyMatch($visit->patient?->allergies, $request->validated('items'))) {
+            return back()->withInput()->withErrors([
+                "items.{$allergy['index']}.medicine_name" => "Obat \"{$allergy['medicine']}\" mengandung alergi pasien: {$allergy['allergy']}. Ganti obat atau konsultasikan dengan dokter penanggung jawab.",
+            ]);
+        }
+
+        $isRepeatable = $request->boolean('is_repeatable');
+
         $prescription = Prescription::query()->create([
             'no_resep' => $numbers->prescriptionNumber(),
             'visit_id' => $visit->id,
             'doctor_id' => $visit->doctor_id ?? $doctor?->id,
             'status' => 'menunggu',
             'notes' => $request->validated('notes'),
+            'is_repeatable' => $isRepeatable,
+            'repeat_count' => $isRepeatable ? $request->validated('repeat_count') : null,
         ]);
 
         foreach ($request->validated('items') as $item) {
@@ -153,11 +168,75 @@ class PrescriptionController extends Controller
 
         $prescription->load(['visit.patient', 'visit.polyclinic', 'doctor.user', 'items']);
 
+        // QR verifikasi resep (N-9): URL bertanda tangan menuju halaman
+        // verifikasi publik; dicetak sebagai QR di PDF.
+        $verifyUrl = URL::signedRoute('prescriptions.verify', ['prescription' => $prescription]);
+        $qrCode = base64_encode((string) QrCode::format('png')->size(120)->generate($verifyUrl));
+
         $pdf = Pdf::loadView('prescriptions.pdf', [
             'prescription' => $prescription,
             'clinic' => setting(),
+            'verifyUrl' => $verifyUrl,
+            'qrCode' => $qrCode,
         ])->setPaper('a5');
 
         return $pdf->download("resep-{$prescription->no_resep}.pdf");
+    }
+
+    /**
+     * Cari item obat yang cocok dengan salah satu kata alergi pasien.
+     *
+     * Aturan: alergi dipisah koma; kata alergi minimal 4 huruf; entri
+     * "Tidak ada" diabaikan; pencocokan kata utuh (word boundary) dan
+     * case-insensitive — "Amoxicillin" tidak cocok dengan alergi
+     * "Penisilin", tapi "Penisilin 500 mg" cocok.
+     *
+     * @return array{index: int, medicine: string, allergy: string}|null
+     */
+    protected function findAllergyMatch(?string $allergies, array $items): ?array
+    {
+        $words = $this->allergyWords($allergies);
+
+        if ($words === []) {
+            return null;
+        }
+
+        foreach ($items as $index => $item) {
+            $medicine = (string) ($item['medicine_name'] ?? '');
+
+            foreach ($words as $word) {
+                if (preg_match('/\b'.preg_quote($word, '/').'\b/iu', $medicine)) {
+                    return ['index' => $index, 'medicine' => $medicine, 'allergy' => $word];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Pecah teks alergi bebas menjadi daftar kata alergi yang dipakai untuk pencocokan. */
+    protected function allergyWords(?string $allergies): array
+    {
+        if ($allergies === null || trim($allergies) === '') {
+            return [];
+        }
+
+        $words = [];
+
+        foreach (explode(',', $allergies) as $part) {
+            $word = trim($part);
+
+            if ($word === '' || mb_strlen($word) < 4) {
+                continue;
+            }
+
+            if (str_contains(mb_strtolower($word), 'tidak ada')) {
+                continue;
+            }
+
+            $words[] = $word;
+        }
+
+        return $words;
     }
 }

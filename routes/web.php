@@ -140,3 +140,6 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 require __DIR__.'/auth.php';
+require __DIR__.'/portal.php';
+require __DIR__.'/letters.php';
+require __DIR__.'/verification.php';

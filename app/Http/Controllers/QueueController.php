@@ -6,8 +6,10 @@ use App\Models\Doctor;
 use App\Models\Polyclinic;
 use App\Models\Visit;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class QueueController extends Controller
 {
@@ -73,8 +75,11 @@ class QueueController extends Controller
             ? Polyclinic::query()->active()->whereKey($doctorProfile->polyclinic_id)->get()
             : Polyclinic::query()->active()->get();
 
+        // D-3: definisi sama dengan layar TV — hanya kunjungan berstatus
+        // dipanggil dengan called_at terbaru.
         $latestCall = Visit::query()
             ->tap($scope)
+            ->where('status', Visit::STATUS_DIPANGGIL)
             ->whereNotNull('called_at')
             ->latest('called_at')
             ->first();
@@ -110,9 +115,13 @@ class QueueController extends Controller
             ->orderBy('queue_number')
             ->get();
 
+        // D-3: "panggilan terakhir" TV = kunjungan yang MASIH berstatus
+        // dipanggil dengan called_at terbaru. Kunjungan yang sudah lanjut
+        // diperiksa dokter / menunggu pembayaran bukan lagi "sedang dipanggil".
         $called = Visit::query()
             ->whereDate('visit_date', today())
             ->active()
+            ->where('status', Visit::STATUS_DIPANGGIL)
             ->whereNotNull('called_at')
             ->with(['polyclinic', 'doctor.user'])
             ->latest('called_at')
@@ -144,6 +153,8 @@ class QueueController extends Controller
             'called_at' => now(),
         ]);
 
+        $this->notifyCalled($next);
+
         return back()->with('success', "Antrean berikutnya {$next->queue_code} dipanggil.");
     }
 
@@ -156,6 +167,8 @@ class QueueController extends Controller
                 'status' => Visit::STATUS_DIPANGGIL,
                 'called_at' => now(),
             ]);
+
+            $this->notifyCalled($visit);
 
             return back()->with('success', "Antrean {$visit->queue_code} dipanggil.");
         }
@@ -201,5 +214,18 @@ class QueueController extends Controller
             ->log('Perubahan status antrean menjadi '.($visit->status_label));
 
         return back()->with('success', "Status antrean {$visit->queue_code} diperbarui menjadi {$visit->status_label}.");
+    }
+
+    /**
+     * Kirim notifikasi "nomor antrean dipanggil" ke pasien.
+     * Notifikasi tidak boleh menggagalkan pemanggilan antrean.
+     */
+    protected function notifyCalled(Visit $visit): void
+    {
+        try {
+            app(NotificationService::class)->notifyPatientCalled($visit);
+        } catch (Throwable) {
+            // Abaikan: pemanggilan antrean tetap berhasil.
+        }
     }
 }

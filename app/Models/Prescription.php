@@ -13,12 +13,13 @@ class Prescription extends Model
     use LogsActivity;
 
     protected $fillable = [
-        'no_resep', 'visit_id', 'doctor_id', 'status', 'notes', 'dispensed_by', 'dispensed_at',
+        'no_resep', 'visit_id', 'doctor_id', 'status', 'notes', 'is_repeatable',
+        'repeat_count', 'dispensed_by', 'dispensed_at',
     ];
 
     protected function casts(): array
     {
-        return ['dispensed_at' => 'datetime'];
+        return ['dispensed_at' => 'datetime', 'is_repeatable' => 'boolean'];
     }
 
     public static array $statusLabels = [

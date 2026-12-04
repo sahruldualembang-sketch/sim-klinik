@@ -15,6 +15,7 @@ return [
         'label' => 'Pelayanan',
         'items' => [
             ['label' => 'Rekam Medis', 'route' => 'medical-records.index', 'icon' => 'clipboard', 'permission' => 'medical-records.view', 'match' => 'medical-records.*'],
+            ['label' => 'Jadwal Kontrol', 'route' => 'control.index', 'icon' => 'calendar-check', 'permission' => 'medical-records.view', 'match' => 'control.index'],
             ['label' => 'Pemeriksaan & Tindakan', 'route' => 'procedures.index', 'icon' => 'stethoscope', 'permission' => 'procedures.view', 'match' => 'procedures.*'],
             ['label' => 'Resep', 'route' => 'prescriptions.index', 'icon' => 'pill', 'permission' => 'prescriptions.view', 'match' => 'prescriptions.*'],
             ['label' => 'Laboratorium', 'route' => 'supporting.index', 'icon' => 'flask', 'permission' => 'supporting.view', 'match' => 'supporting.*', 'params' => ['type' => 'lab'], 'type' => 'lab'],
