@@ -202,8 +202,12 @@
             u.rate = 0.95;
             u.volume = 1.0;
             const voices = synth.getVoices();
-            const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id')) || voices[0];
-            if (idVoice) u.voice = idVoice;
+            // Hanya gunakan voice Bahasa Indonesia. Jangan memakai voice bahasa
+            // lain untuk membaca kalimat Indonesia; kalau tidak ada, biarkan
+            // beep saja dan jangan pura-pura.
+            const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id'));
+            if (!idVoice) return; // no Indonesian voice -> beep only
+            u.voice = idVoice;
             synth.speak(u);
         }
 
