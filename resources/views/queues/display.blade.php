@@ -1,12 +1,5 @@
 @php
     $groups = $visits->groupBy('polyclinic_id');
-    $calledData = $called ? [
-        'id' => $called->id,
-        'code' => $called->queue_code,
-        'poly' => $called->polyclinic?->name,
-        'doctor' => $called->doctor?->user?->name,
-        'called_at' => $called->called_at?->toISOString(),
-    ] : null;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -47,19 +40,7 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">Layar Antrean Ruang Tunggu</p>
                 </div>
             </div>
-            <div class="flex flex-col items-end gap-1.5 text-right">
-                <div class="flex items-center gap-1.5">
-                    <button id="sound-toggle" type="button" onclick="setSound(!soundEnabled)"
-                            class="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70 transition hover:bg-white/10"
-                            title="Aktifkan/nonaktifkan suara pengumuman">
-                        <span id="sound-label">Suara: mati</span>
-                    </button>
-                    <button id="sound-test" type="button" onclick="testSound()"
-                            class="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 transition hover:bg-emerald-500/20"
-                            title="Uji suara (beep + kalimat)">
-                        Uji suara
-                    </button>
-                </div>
+            <div class="text-right">
                 <p id="clock" class="text-[30px] font-extrabold leading-none tracking-[-0.04em]">{{ now()->format('H:i') }}</p>
                 <p id="date" class="mt-1 text-[10.5px] font-semibold text-white/40">{{ now()->locale('id')->translatedFormat('l, j F Y') }}</p>
             </div>
@@ -170,119 +151,6 @@
         updateClock();
         setInterval(updateClock, 1000);
         setTimeout(() => window.location.reload(), 20000);
-
-        // ---- Pengumuman suara (Web Speech API + beep) ----
-        const STORE_KEY = 'simKlinikLastAnnounced';
-        const SOUND_KEY = 'simKlinikSound';
-        const called = @json($calledData);
-
-        let soundEnabled = localStorage.getItem(SOUND_KEY) === '1';
-        let audioCtx = null;
-
-        function currentKey(c) {
-            return c ? (c.id + '|' + (c.called_at || '')) : null;
-        }
-
-        function unlockAudio() {
-            try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                if (!audioCtx) audioCtx = new Ctx();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-            } catch (e) { /* autoplay diblokir; abaikan */ }
-        }
-
-        function speak(text) {
-            if (!('speechSynthesis' in window)) return;
-            const synth = window.speechSynthesis;
-            try { synth.cancel(); } catch (e) {}
-            try { if (synth.paused) synth.resume(); } catch (e) {}
-            const u = new SpeechSynthesisUtterance(text);
-            u.lang = 'id-ID';
-            u.rate = 0.95;
-            u.volume = 1.0;
-            const voices = synth.getVoices();
-            // Hanya gunakan voice Bahasa Indonesia. Jangan memakai voice bahasa
-            // lain untuk membaca kalimat Indonesia; kalau tidak ada, biarkan
-            // beep saja dan jangan pura-pura.
-            const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id'));
-            if (!idVoice) return; // no Indonesian voice -> beep only
-            u.voice = idVoice;
-            synth.speak(u);
-        }
-
-        function beep() {
-            try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                if (!audioCtx) audioCtx = new Ctx();
-                const ctx = audioCtx;
-                if (ctx.state === 'suspended') ctx.resume();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                const t = ctx.currentTime;
-                osc.frequency.setValueAtTime(880, t);
-                gain.gain.setValueAtTime(0.0001, t);
-                gain.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-                osc.start(t);
-                osc.stop(t + 0.25);
-            } catch (e) { /* autoplay diblokir; abaikan */ }
-        }
-
-        function announce(c) {
-            const poly = c.poly ? c.poly : '';
-            const target = c.doctor ? ('silakan menuju ' + c.doctor) : 'silakan masuk';
-            speak('Nomor antrean ' + c.code + (poly ? ', ' + poly : '') + ', ' + target + '.');
-        }
-
-        function updateSoundButton() {
-            const label = document.getElementById('sound-label');
-            if (label) label.textContent = soundEnabled ? 'Suara: on' : 'Suara: mati';
-        }
-
-        function checkAndAnnounce() {
-            if (!soundEnabled) return;
-            const key = currentKey(called);
-            if (!key) return;
-            if (localStorage.getItem(STORE_KEY) === key) return;
-            localStorage.setItem(STORE_KEY, key);
-            unlockAudio();
-            beep();
-            announce(called);
-        }
-
-        // Dipanggil lewat klik (user gesture) -> mengizinkan audio di browser
-        function setSound(on) {
-            soundEnabled = on;
-            localStorage.setItem(SOUND_KEY, on ? '1' : '0');
-            updateSoundButton();
-            if (!on) { if (window.speechSynthesis) window.speechSynthesis.cancel(); return; }
-            unlockAudio();
-            if (called) {
-                localStorage.setItem(STORE_KEY, currentKey(called));
-                beep();
-                announce(called);
-            } else {
-                speak('Suara pengumuman diaktifkan.');
-            }
-        }
-
-        // Tombol uji: selalu mainkan beep + kalimat, tidak mengubah pengaturan
-        function testSound() {
-            unlockAudio();
-            soundEnabled = true;
-            localStorage.setItem(SOUND_KEY, '1');
-            updateSoundButton();
-            beep();
-            speak('Uji suara pengumuman antrean. Nomor antrean B 0 0 3, Poli Gigi, silakan masuk.');
-        }
-
-        updateSoundButton();
-        checkAndAnnounce();
     </script>
 </body>
 </html>
