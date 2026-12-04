@@ -128,7 +128,7 @@
 
             <div class="flex items-center justify-end gap-2">
                 <a href="{{ route('prescriptions.index') }}" class="btn-secondary">Batal</a>
-                <button type="submit" class="btn-primary"><x-icon name="check" class="h-4 w-4" /> Simpan & Kirim ke Farmasi</button>
+                <button type="submit" class="btn-primary"><x-icon name="check" class="h-4 w-4" /> Simpan & Cetak Resep</button>
             </div>
         </div>
 
@@ -138,8 +138,8 @@
                 <ol class="mt-3 space-y-3">
                     @foreach ([
                         ['Dokter', 'Resep dibuat saat konsultasi.'],
-                        ['Farmasi', 'Status diproses → siap diambil.'],
-                        ['Diserahkan', 'Obat diterima pasien, status terkunci.'],
+                        ['Dicetak', 'Resep dicetak untuk dibawa pasien.'],
+                        ['Diberikan', 'Resep diberikan ke pasien untuk ditebus di apotek luar.'],
                     ] as [$title, $desc])
                         <li class="flex gap-2.5">
                             <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-500"></span>

@@ -32,7 +32,10 @@ class ClinicSeeder extends Seeder
                     'name' => $person['name'],
                     'password' => Hash::make('password'),
                     'phone' => $person['phone'],
-                    'is_active' => true,
+                    // Akun farmasi dinonaktifkan: klinik berdiri sendiri tanpa
+                    // apotek internal. Peran + permission tetap ada di kode,
+                    // hanya tidak bisa dipakai login.
+                    'is_active' => $person['role'] !== 'farmasi',
                     'email_verified_at' => now(),
                 ]
             );

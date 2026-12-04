@@ -25,7 +25,7 @@
         </div>
     @endif
 
-<div x-data="{ email: '{{ old('email', 'admin@klinik.test') }}', password: 'password' }">
+<div x-data="{ email: '{{ old('email', config('app.demo') ? 'admin@klinik.test' : '') }}', password: '{{ config('app.demo') ? 'password' : '' }}' }">
     <form method="POST" action="{{ route('login') }}" x-ref="loginForm" class="mt-6 space-y-4">
         @csrf
 
@@ -57,6 +57,7 @@
         </x-primary-button>
     </form>
 
+    @if (config('app.demo'))
     <div class="mt-7">
         <div class="flex items-center gap-3">
             <span class="h-px flex-1 bg-line"></span>
@@ -70,7 +71,6 @@
                 ['Pendaftaran', 'pendaftaran@klinik.test'],
                 ['Kasir', 'kasir@klinik.test'],
                 ['Perawat', 'perawat@klinik.test'],
-                ['Farmasi', 'farmasi@klinik.test'],
                 ['Pemilik', 'pemilik@klinik.test'],
             ] as [$label, $demoEmail])
                 <button type="button"
@@ -84,5 +84,6 @@
         </div>
         <p class="mt-3 text-center text-[10px] font-medium text-faint">Klik salah satu akun untuk langsung masuk. Semua akun demo menggunakan sandi <span class="font-bold text-ink/70">password</span>.</p>
     </div>
+    @endif
 </div>
 </x-guest-layout>

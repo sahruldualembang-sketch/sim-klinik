@@ -12,7 +12,11 @@ class RoleController extends Controller
     {
         abort_unless(auth()->user()->can('roles.manage'), 403);
 
-        $roles = Role::query()->withCount('users')->orderBy('name')->get();
+        $roles = Role::query()->withCount('users')
+            // Peran farmasi disembunyikan: klinik tanpa apotek internal.
+            // Peran + permission tetap ada di database/kode.
+            ->where('name', '!=', 'farmasi')
+            ->orderBy('name')->get();
         $permissions = Permission::query()->orderBy('name')->get();
 
         $groups = $permissions->groupBy(fn (Permission $permission) => explode('.', $permission->name)[0]);

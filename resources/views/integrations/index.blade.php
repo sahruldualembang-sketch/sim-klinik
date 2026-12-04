@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="title">Integrasi</x-slot>
 
-    <x-page-header title="Integrasi Eksternal" subtitle="Pondasi koneksi apotek, laboratorium, radiologi, pembayaran, dan asuransi.">
+    <x-page-header title="Integrasi Eksternal" subtitle="Pondasi koneksi laboratorium, radiologi, dan pembayaran.">
         <x-slot name="actions">
             @can('integrations.view')
                 <a href="{{ route('integrations.logs') }}" class="btn-secondary"><x-icon name="file" class="h-4 w-4" /> Log Integrasi</a>

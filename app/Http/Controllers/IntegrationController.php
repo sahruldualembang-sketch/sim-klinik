@@ -12,7 +12,16 @@ class IntegrationController extends Controller
     {
         abort_unless(auth()->user()->can('integrations.view'), 403);
 
-        $configs = IntegrationConfig::query()->with(['logs' => fn ($query) => $query->limit(10)])->get();
+        // Kartu bertipe apotek dan asuransi/BPJS disembunyikan dari daftar:
+        // klinik berdiri sendiri tanpa apotek internal dan belum ada arahan
+        // soal BPJS. Konfigurasi tetap ada di database dan kode (tipe, seed,
+        // webhook) sehingga bisa ditampilkan lagi bila dibutuhkan.
+        $hiddenTypes = ['apotek', 'asuransi'];
+
+        $configs = IntegrationConfig::query()
+            ->whereNotIn('type', $hiddenTypes)
+            ->with(['logs' => fn ($query) => $query->limit(10)])
+            ->get();
         $logs = IntegrationLog::query()->with('config')->latest()->limit(12)->get();
 
         $stats = [

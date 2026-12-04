@@ -100,48 +100,18 @@
         </div>
 
         <aside class="space-y-4">
+            {{-- Panel status penyiapan farmasi disembunyikan: klinik tanpa apotek
+                 internal. Alur status tetap ada di kode (PrescriptionController::
+                 updateStatus, kolom status/dispensed_by/dispensed_at). --}}
             <div class="card card-pad">
                 <div class="flex items-center justify-between">
                     <h3 class="text-[12.5px] font-extrabold text-ink">Status resep</h3>
-                    <x-badge :status="$prescription->status" />
-                </div>
-
-                <div class="mt-4 space-y-3">
-                    @foreach (['menunggu' => 'Dikirim ke farmasi', 'diproses' => 'Sedang disiapkan', 'siap' => 'Siap diambil', 'diserahkan' => 'Diserahkan ke pasien'] as $key => $label)
-                        @php
-                            $order = array_search($prescription->status, ['menunggu', 'diproses', 'siap', 'diserahkan'], true);
-                            $position = array_search($key, ['menunggu', 'diproses', 'siap', 'diserahkan'], true);
-                            $done = $order !== false && $position <= $order;
-                        @endphp
-                        <div class="flex items-center gap-2.5">
-                            <span class="grid h-6 w-6 place-items-center rounded-full {{ $done ? 'bg-primary-600 text-white' : 'bg-[#f4f5fa] text-faint' }}">
-                                @if ($done)<x-icon name="check" class="h-3 w-3" />@else<span class="h-1.5 w-1.5 rounded-full bg-current"></span>@endif
-                            </span>
-                            <span class="text-[10.5px] font-semibold {{ $done ? 'text-ink' : 'text-faint' }}">{{ $label }}</span>
-                        </div>
-                    @endforeach
+                    <x-badge :status="$prescription->status" :label="\App\Models\Prescription::$statusLabels[$prescription->status] ?? null" />
                 </div>
 
                 @if ($prescription->dispensed_at)
-                    <p class="mt-3 text-[9.5px] font-medium text-faint">Diserahkan {{ $prescription->dispensed_at->locale('id')->translatedFormat('j M Y, H:i') }} oleh {{ $prescription->dispenser?->name }}</p>
+                    <p class="mt-3 text-[9.5px] font-medium text-faint">Diberikan ke pasien {{ $prescription->dispensed_at->locale('id')->translatedFormat('j M Y, H:i') }}@if ($prescription->dispenser) oleh {{ $prescription->dispenser->name }}@endif</p>
                 @endif
-
-                @can('prescriptions.dispense')
-                    @if ($prescription->status !== 'diserahkan')
-                        <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-                            @if ($prescription->status === 'menunggu')
-                                <form method="POST" action="{{ route('prescriptions.status', $prescription) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="diproses"><button class="btn-soft btn-sm">Proses Resep</button></form>
-                            @elseif ($prescription->status === 'diproses')
-                                <form method="POST" action="{{ route('prescriptions.status', $prescription) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="siap"><button class="btn-primary btn-sm">Siap Diambil</button></form>
-                            @elseif ($prescription->status === 'siap')
-                                <form method="POST" action="{{ route('prescriptions.status', $prescription) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="diserahkan"><button class="btn-primary btn-sm">Serahkan Obat</button></form>
-                            @endif
-                            @if ($prescription->status !== 'batal')
-                                <form method="POST" action="{{ route('prescriptions.status', $prescription) }}" onsubmit="return confirm('Batalkan resep ini?')">@csrf @method('PATCH')<input type="hidden" name="status" value="batal"><button class="btn-ghost btn-sm text-red-500">Batalkan</button></form>
-                            @endif
-                        </div>
-                    @endif
-                @endcan
             </div>
 
             <div class="card card-pad">

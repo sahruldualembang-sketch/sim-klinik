@@ -7,19 +7,22 @@ use App\Models\Doctor;
 use App\Models\Prescription;
 use App\Models\Visit;
 use App\Services\DocumentNumberService;
+use App\Support\DoctorDataScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class PrescriptionController extends Controller
 {
+    use DoctorDataScope;
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Prescription::class);
 
         $q = trim((string) $request->query('q'));
 
-        $prescriptions = Prescription::query()
+        $prescriptions = $this->scopeViaVisit(Prescription::query())
             ->with(['visit.patient', 'visit.polyclinic', 'doctor.user', 'items'])
             ->withCount('items')
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->query('status')))
@@ -32,10 +35,10 @@ class PrescriptionController extends Controller
             ->withQueryString();
 
         $stats = [
-            'total' => Prescription::query()->whereDate('created_at', today())->count(),
-            'menunggu' => Prescription::query()->where('status', 'menunggu')->count(),
-            'diproses' => Prescription::query()->where('status', 'diproses')->count(),
-            'diserahkan' => Prescription::query()->where('status', 'diserahkan')->whereDate('dispensed_at', today())->count(),
+            'total' => $this->scopeViaVisit(Prescription::query())->whereDate('created_at', today())->count(),
+            'menunggu' => $this->scopeViaVisit(Prescription::query())->where('status', 'menunggu')->count(),
+            'diserahkan' => $this->scopeViaVisit(Prescription::query())->where('status', 'diserahkan')->whereDate('dispensed_at', today())->count(),
+            'batal' => $this->scopeViaVisit(Prescription::query())->where('status', 'batal')->count(),
         ];
 
         return view('prescriptions.index', compact('prescriptions', 'stats', 'q'));
@@ -103,12 +106,13 @@ class PrescriptionController extends Controller
             ->log('Membuat resep obat');
 
         return redirect()->route('prescriptions.show', $prescription)
-            ->with('success', "Resep {$prescription->no_resep} berhasil dibuat dan dikirim ke farmasi.");
+            ->with('success', "Resep {$prescription->no_resep} berhasil dibuat. Cetak dan berikan kepada pasien.");
     }
 
     public function show(Prescription $prescription)
     {
         $this->authorize('view', $prescription);
+        $this->ensureDoctorOwns($prescription);
 
         $prescription->load(['visit.patient', 'visit.polyclinic', 'doctor.user', 'items', 'dispenser']);
 
@@ -145,6 +149,7 @@ class PrescriptionController extends Controller
     public function pdf(Prescription $prescription)
     {
         $this->authorize('view', $prescription);
+        $this->ensureDoctorOwns($prescription);
 
         $prescription->load(['visit.patient', 'visit.polyclinic', 'doctor.user', 'items']);
 

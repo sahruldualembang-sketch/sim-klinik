@@ -43,6 +43,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tombol Akun Demo di Halaman Login
+    |--------------------------------------------------------------------------
+    |
+    | Tombol login satu klik hanya untuk lingkungan demo/pengembangan. Secara
+    | default mengikuti APP_ENV (hanya tampil saat local). Di produksi, isi
+    | APP_DEMO=false atau biarkan kosong agar tombol tidak pernah tampil.
+    |
+    */
+
+    'demo' => env('APP_DEMO', env('APP_ENV') === 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
     |

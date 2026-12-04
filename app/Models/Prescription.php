@@ -22,10 +22,13 @@ class Prescription extends Model
     }
 
     public static array $statusLabels = [
-        'menunggu' => 'Menunggu',
+        // Label tampilan saja; nilai status di database tidak berubah.
+        // Klinik tanpa apotek internal: resep dibuat dokter lalu dicetak
+        // dan diberikan ke pasien untuk ditebus di apotek luar.
+        'menunggu' => 'Baru Dibuat',
         'diproses' => 'Diproses',
-        'siap' => 'Siap Diambil',
-        'diserahkan' => 'Diserahkan',
+        'siap' => 'Siap Dicetak',
+        'diserahkan' => 'Diberikan ke Pasien',
         'batal' => 'Batal',
     ];
 

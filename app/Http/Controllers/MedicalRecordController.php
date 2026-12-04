@@ -6,17 +6,20 @@ use App\Http\Requests\MedicalRecordRequest;
 use App\Models\MedicalRecord;
 use App\Models\Visit;
 use App\Services\MedicalRecordService;
+use App\Support\DoctorDataScope;
 use Illuminate\Http\Request;
 
 class MedicalRecordController extends Controller
 {
+    use DoctorDataScope;
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', MedicalRecord::class);
 
         $q = trim((string) $request->query('q'));
 
-        $visits = Visit::query()
+        $visits = $this->scopeVisitRecords(Visit::query())
             ->whereDate('visit_date', '>=', today()->subDays(30))
             ->with(['patient', 'polyclinic', 'doctor.user', 'medicalRecord', 'latestVitalSign'])
             ->withCount(['procedures', 'prescriptions', 'supportingRequests'])
@@ -29,13 +32,15 @@ class MedicalRecordController extends Controller
             ->withQueryString();
 
         $stats = [
-            'today' => Visit::query()->whereDate('visit_date', today())->count(),
-            'with_record' => Visit::query()->whereDate('visit_date', today())->whereHas('medicalRecord')->count(),
-            'final' => MedicalRecord::query()->where('status', 'final')->whereDate('created_at', today())->count(),
-            'follow_up' => MedicalRecord::query()->whereDate('follow_up_date', '>=', today())->count(),
+            'today' => $this->scopeVisitRecords(Visit::query())->whereDate('visit_date', today())->count(),
+            'with_record' => $this->scopeVisitRecords(Visit::query())->whereDate('visit_date', today())->whereHas('medicalRecord')->count(),
+            'final' => $this->scopeViaVisit(MedicalRecord::query())->where('status', 'final')->whereDate('created_at', today())->count(),
+            'follow_up' => $this->scopeViaVisit(MedicalRecord::query())->whereDate('follow_up_date', '>=', today())->count(),
         ];
 
-        $polyclinics = \App\Models\Polyclinic::query()->active()->get();
+        $polyclinics = \App\Models\Polyclinic::query()->active()
+            ->when($this->scopedDoctor(), fn ($query, $doctor) => $query->whereKey($doctor->polyclinic_id))
+            ->get();
 
         return view('medical-records.index', compact('visits', 'stats', 'q', 'polyclinics'));
     }
@@ -43,6 +48,7 @@ class MedicalRecordController extends Controller
     public function show(Visit $visit)
     {
         $this->authorize('viewAny', MedicalRecord::class);
+        $this->ensureDoctorOwns($visit);
 
         $visit->load([
             'patient',
@@ -80,6 +86,8 @@ class MedicalRecordController extends Controller
             $this->authorize('create', MedicalRecord::class);
         }
 
+        $this->ensureDoctorOwns($visit);
+
         $visit->load(['patient', 'polyclinic', 'doctor.user', 'latestVitalSign', 'medicalRecord.revisions.user']);
         $record = $visit->medicalRecord;
 
@@ -93,6 +101,8 @@ class MedicalRecordController extends Controller
         } else {
             $this->authorize('create', MedicalRecord::class);
         }
+
+        $this->ensureDoctorOwns($visit);
 
         if (in_array($visit->status, [Visit::STATUS_BATAL], true)) {
             return back()->with('error', 'Kunjungan dibatalkan. Rekam medis tidak dapat diisi.');

@@ -6,12 +6,15 @@ use App\Http\Requests\SupportingRequestRequest;
 use App\Models\SupportingRequest;
 use App\Models\Visit;
 use App\Services\DocumentNumberService;
+use App\Support\DoctorDataScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SupportingRequestController extends Controller
 {
+    use DoctorDataScope;
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', SupportingRequest::class);
@@ -19,7 +22,7 @@ class SupportingRequestController extends Controller
         $type = in_array($request->query('type'), ['lab', 'radiologi'], true) ? $request->query('type') : 'lab';
         $q = trim((string) $request->query('q'));
 
-        $requests = SupportingRequest::query()
+        $requests = $this->scopeViaVisit(SupportingRequest::query())
             ->where('type', $type)
             ->with(['visit.patient', 'doctor.user', 'verifier'])
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->query('status')))
@@ -33,10 +36,10 @@ class SupportingRequestController extends Controller
             ->withQueryString();
 
         $stats = [
-            'lab_pending' => SupportingRequest::query()->where('type', 'lab')->whereIn('status', ['menunggu', 'diproses'])->count(),
-            'rad_pending' => SupportingRequest::query()->where('type', 'radiologi')->whereIn('status', ['menunggu', 'diproses'])->count(),
-            'verified_today' => SupportingRequest::query()->where('status', 'terverifikasi')->whereDate('verified_at', today())->count(),
-            'total_today' => SupportingRequest::query()->whereDate('created_at', today())->count(),
+            'lab_pending' => $this->scopeViaVisit(SupportingRequest::query())->where('type', 'lab')->whereIn('status', ['menunggu', 'diproses'])->count(),
+            'rad_pending' => $this->scopeViaVisit(SupportingRequest::query())->where('type', 'radiologi')->whereIn('status', ['menunggu', 'diproses'])->count(),
+            'verified_today' => $this->scopeViaVisit(SupportingRequest::query())->where('status', 'terverifikasi')->whereDate('verified_at', today())->count(),
+            'total_today' => $this->scopeViaVisit(SupportingRequest::query())->whereDate('created_at', today())->count(),
         ];
 
         return view('supporting.index', compact('requests', 'stats', 'type', 'q'));
@@ -96,6 +99,7 @@ class SupportingRequestController extends Controller
     public function show(SupportingRequest $supporting)
     {
         $this->authorize('view', $supporting);
+        $this->ensureDoctorOwns($supporting);
 
         $supporting->load(['visit.patient', 'visit.polyclinic', 'doctor.user', 'verifier']);
 
@@ -109,6 +113,7 @@ class SupportingRequestController extends Controller
     public function attachment(SupportingRequest $supporting)
     {
         $this->authorize('view', $supporting);
+        $this->ensureDoctorOwns($supporting);
 
         abort_unless(
             $supporting->result_file && Storage::disk('local')->exists($supporting->result_file),

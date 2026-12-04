@@ -40,7 +40,8 @@ class UserController extends Controller
     {
         $this->authorize('users.manage');
 
-        $roles = Role::query()->orderBy('name')->get();
+        // Peran farmasi disembunyikan dari dropdown (klinik tanpa apotek internal).
+        $roles = Role::query()->where('name', '!=', 'farmasi')->orderBy('name')->get();
 
         return view('users.create', compact('roles'));
     }
@@ -75,7 +76,8 @@ class UserController extends Controller
     {
         $this->authorize('users.manage');
 
-        $roles = Role::query()->orderBy('name')->get();
+        // Peran farmasi disembunyikan dari dropdown (klinik tanpa apotek internal).
+        $roles = Role::query()->where('name', '!=', 'farmasi')->orderBy('name')->get();
 
         return view('users.edit', compact('user', 'roles'));
     }

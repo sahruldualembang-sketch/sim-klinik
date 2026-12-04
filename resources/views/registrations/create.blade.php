@@ -200,7 +200,8 @@
                             <label for="visit_type" class="label">Jenis kunjungan <span class="text-danger">*</span></label>
                             <select id="visit_type" name="visit_type" class="input" required>
                                 <option value="umum" @selected(old('visit_type', 'umum') === 'umum')>Umum</option>
-                                <option value="asuransi" @selected(old('visit_type') === 'asuransi')>Asuransi</option>
+                                {{-- Opsi "Asuransi" disembunyikan: belum ada arahan soal BPJS.
+                                     Nilai "asuransi" tetap ada di validasi/model agar data lama tetap tampil. --}}
                                 <option value="kontrol" @selected(old('visit_type') === 'kontrol')>Kontrol</option>
                             </select>
                         </div>

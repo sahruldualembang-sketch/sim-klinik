@@ -7,7 +7,6 @@
         'perawat' => ['Perawat', 'Mencatat tanda vital, tindakan pendukung, dan memantau antrean.'],
         'dokter' => ['Dokter', 'Mengisi rekam medis, diagnosis, tindakan, resep, dan permintaan penunjang.'],
         'kasir' => ['Kasir', 'Membuat tagihan, memproses pembayaran, dan mencetak kuitansi.'],
-        'farmasi' => ['Petugas Farmasi', 'Menerima resep dan memperbarui status penyiapan hingga penyerahan.'],
         'pemilik' => ['Pemilik Klinik', 'Akses baca laporan, dashboard eksekutif, dan audit aktivitas.'],
     ];
 @endphp

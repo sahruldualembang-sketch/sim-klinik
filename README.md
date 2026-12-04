@@ -61,7 +61,7 @@ Semua akun memakai kata sandi `password` pada data demo. **Ganti sebelum produks
 - **Audit** — login/logout/gagal login, akses RME, perubahan data penting, IP,
   nilai lama/baru, filter modul/pengguna/tanggal.
 - **Integrasi** — konfigurasi, toggle, uji konfigurasi, log request/response,
-  REST API Sanctum, dan webhook status apotek/lab/radiologi.
+  REST API Sanctum, dan webhook status lab/radiologi.
 
 ## 4. Menjalankan secara lokal
 
@@ -152,8 +152,9 @@ Migrasi dan seluruh test sudah diverifikasi lolos **di SQLite maupun MySQL 8.4**
 
 ## 8. Batasan yang diketahui
 
-- Integrasi apotek/lab/radiologi/payment/BPJS masih berupa pondasi (konfigurasi,
-  API, webhook, log); belum ada koneksi vendor nyata.
+- Integrasi lab/radiologi/payment masih berupa pondasi (konfigurasi,
+  API, webhook, log); belum ada koneksi vendor nyata. Integrasi apotek
+  dan asuransi/BPJS disembunyikan dari UI (tetap ada di kode).
 - Reservasi online, notifikasi, BMHP, rawat inap, multi-cabang, dan portal pasien
   adalah fase lanjutan pada PRD, belum diimplementasikan.
 - Laporan belum memiliki penjadwalan ekspor otomatis.

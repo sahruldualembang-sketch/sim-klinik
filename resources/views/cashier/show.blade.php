@@ -122,6 +122,9 @@
                                 <label class="label">Metode pembayaran</label>
                                 <select name="method" class="input" required>
                                     @foreach (\App\Models\Payment::$methods as $value => $label)
+                                        {{-- Metode "Asuransi" disembunyikan: belum ada arahan soal BPJS.
+                                             Nilai tetap ada di model agar pembayaran lama tetap terbaca. --}}
+                                        @continue($value === 'asuransi')
                                         <option value="{{ $value }}" @selected(old('method') === $value)>{{ $label }}</option>
                                     @endforeach
                                 </select>

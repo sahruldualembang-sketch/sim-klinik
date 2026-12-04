@@ -98,11 +98,14 @@ class SimKlinikTest extends TestCase
 
     public function test_tombol_akun_demo_mencakup_semua_peran_dan_mengirim_form(): void
     {
+        // Tombol demo hanya tampil bila mode demo aktif (APP_DEMO / APP_ENV=local).
+        config(['app.demo' => true]);
+
         $html = $this->get('/login')->assertOk()->getContent();
 
         foreach ([
             'admin@klinik.test', 'dokter@klinik.test', 'pendaftaran@klinik.test',
-            'kasir@klinik.test', 'perawat@klinik.test', 'farmasi@klinik.test',
+            'kasir@klinik.test', 'perawat@klinik.test',
             'pemilik@klinik.test',
         ] as $email) {
             $this->assertStringContainsString($email, $html);

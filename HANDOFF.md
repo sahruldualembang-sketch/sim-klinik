@@ -105,7 +105,7 @@ bash scripts/preflight-production.sh
 - Data pasien di lokal bersifat **sintetis**; tidak ada data riil.
 - Akun demo sandi `password` **hanya lokal**; ganti & hapus data demo sebelum
   produksi; pakai `ProductionSeeder`, bukan `db:seed` penuh.
-- Belum ada integrasi vendor nyata (apotek/lab/radiologi/payment/BPJS),
+- Belum ada integrasi vendor nyata (lab/radiologi/payment),
   fitur fase lanjutan PRD, uji beban, uji penetrasi, uji restore produksi,
   atau deployment produksi.
 - Klinik benar-benar berjalan hanya setelah pengisian master data, jadwal

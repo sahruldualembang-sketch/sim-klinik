@@ -174,7 +174,7 @@ radiologi. Uji restore di staging sebelum produksi.
 
 ## 9. Status yang belum tersedia
 
-- Koneksi ke vendor nyata (apotek/lab/radiologi/payment/BPJS) baru berupa
+- Koneksi ke vendor nyata (lab/radiologi/payment) baru berupa
   pondasi API/webhook/log.
 - Fase lanjutan PRD (reservasi online, notifikasi, BMHP, rawat inap,
   multi-cabang, portal pasien) belum diimplementasikan.

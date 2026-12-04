@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="title">Resep</x-slot>
 
-    <x-page-header title="Resep Obat" subtitle="Kelola resep dari dokter dan status penyiapan di farmasi.">
+    <x-page-header title="Resep Obat" subtitle="Kelola resep dari dokter untuk dibawa pasien ke apotek luar.">
         <x-slot name="actions">
             @can('prescriptions.create')
                 <a href="{{ route('prescriptions.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Buat Resep</a>
@@ -11,9 +11,9 @@
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <x-stat-card label="Resep hari ini" :value="$stats['total']" icon="pill" hint="dibuat hari ini" />
-        <x-stat-card label="Menunggu" :value="$stats['menunggu']" icon="clock" hint="belum diproses" />
-        <x-stat-card label="Diproses" :value="$stats['diproses']" icon="refresh" hint="sedang disiapkan" />
-        <x-stat-card label="Diserahkan" :value="$stats['diserahkan']" icon="check" hint="selesai hari ini" />
+        <x-stat-card label="Baru dibuat" :value="$stats['menunggu']" icon="clock" hint="belum diberikan ke pasien" />
+        <x-stat-card label="Diberikan ke pasien" :value="$stats['diserahkan']" icon="check" hint="diberikan hari ini" />
+        <x-stat-card label="Batal" :value="$stats['batal']" icon="x" hint="dibatalkan" />
     </div>
 
     <div class="card mb-4 p-4">
@@ -67,7 +67,7 @@
                                 </td>
                                 <td class="text-[11px]">{{ $prescription->doctor?->user?->name ?? '—' }}</td>
                                 <td class="text-center"><span class="badge bg-[#f4f5fa] text-muted">{{ $prescription->items_count }}</span></td>
-                                <td><x-badge :status="$prescription->status" /></td>
+                                <td><x-badge :status="$prescription->status" :label="\App\Models\Prescription::$statusLabels[$prescription->status] ?? null" /></td>
                                 <td class="text-[10.5px]">{{ $prescription->created_at?->locale('id')->translatedFormat('j M, H:i') }}</td>
                                 <td class="text-right">
                                     <div class="flex justify-end gap-1">

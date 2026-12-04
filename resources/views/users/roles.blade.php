@@ -2,7 +2,7 @@
     <x-slot name="title">Hak Akses</x-slot>
 
     @php
-        $order = ['admin', 'pendaftaran', 'perawat', 'dokter', 'kasir', 'farmasi', 'pemilik'];
+        $order = ['admin', 'pendaftaran', 'perawat', 'dokter', 'kasir', 'pemilik'];
         $sortedRoles = $roles->sortBy(fn ($role) => array_search($role->name, $order, true) === false ? 99 : array_search($role->name, $order, true));
         $actionLabels = [
             'view' => 'Lihat', 'viewAny' => 'Lihat', 'create' => 'Tambah', 'update' => 'Ubah',
