@@ -131,6 +131,24 @@
                             @endif
                         </div>
 
+                        @if (! ($announceReadiness['ready'] ?? true))
+                            <div class="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+                                <p class="text-[11px] font-bold text-amber-900">
+                                    Mesin suara belum terpasang di komputer ini
+                                </p>
+                                <p class="mt-1 text-[10px] font-medium leading-relaxed text-amber-800">
+                                    {{ $announceReadiness['reason'] }}
+                                </p>
+                                <p class="mt-2 text-[10px] font-medium leading-relaxed text-amber-800">
+                                    Panggilan antrean tetap berjalan normal, hanya suaranya yang tidak
+                                    berbunyi. Pasang sekali dengan perintah berikut di komputer ini:
+                                </p>
+                                <code class="mt-2 block rounded-lg bg-white/70 px-3 py-2 text-[10px] font-semibold text-amber-900">
+                                    bash scripts/install-piper.sh
+                                </code>
+                            </div>
+                        @endif
+
                         <div class="mt-3 flex flex-wrap items-center gap-2">
                             <button type="submit" form="announce-toggle-form" class="btn-secondary btn-sm">
                                 <x-icon name="{{ ($settings->announce_sound_enabled ?? true) ? 'x' : 'bell' }}" class="h-3.5 w-3.5" />

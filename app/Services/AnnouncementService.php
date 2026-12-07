@@ -69,12 +69,60 @@ class AnnouncementService
             return false;
         }
 
+        // Periksa dulu apakah mesin suara benar-benar ada. Pemutaran berjalan
+        // sebagai proses terpisah, jadi tanpa pemeriksaan ini kegagalan
+        // sintesis tidak pernah terlihat dan speak() selalu melapor berhasil.
+        $readiness = $this->readiness();
+
+        if (! $readiness['ready']) {
+            Log::warning('Pengumuman tidak diputar: '.$readiness['reason']);
+
+            return false;
+        }
+
         try {
             return $this->run($text);
         } catch (\Throwable $e) {
             Log::warning('Gagal memutar pengumuman antrean: '.$e->getMessage());
 
             return false;
+        }
+    }
+
+    /**
+     * Apakah mesin suara siap dipakai di perangkat ini?
+     *
+     * Memeriksa mesin Piper, model suara Bahasa Indonesia, pemutar audio,
+     * dan perangkat keluaran yang aktif. Hasilnya dipakai speak() supaya
+     * halaman Pengaturan tidak mengklaim "diputar" saat tidak ada suara.
+     *
+     * @return array{ready: bool, reason: ?string}
+     */
+    public function readiness(): array
+    {
+        $script = config('services.announce.binary') ?: base_path('scripts/announce-queue.sh');
+
+        if (! is_file($script)) {
+            return ['ready' => false, 'reason' => 'Skrip pengumuman tidak ditemukan: '.$script];
+        }
+
+        try {
+            $result = Process::timeout(5)
+                ->env($this->environment())
+                ->run(['bash', $script, '--check']);
+
+            if ($result->successful()) {
+                return ['ready' => true, 'reason' => null];
+            }
+
+            $reason = trim($result->output().$result->errorOutput());
+
+            return [
+                'ready' => false,
+                'reason' => $reason !== '' ? $reason : 'Mesin suara pengumuman tidak siap.',
+            ];
+        } catch (\Throwable $e) {
+            return ['ready' => false, 'reason' => 'Gagal memeriksa mesin suara: '.$e->getMessage()];
         }
     }
 
@@ -91,6 +139,16 @@ class AnnouncementService
             return false;
         }
 
+        // Periksa kesiapan lebih dulu: kalau mesin suara belum ada, jangan
+        // pasang penjaga, supaya tombol bisa dicoba lagi setelah dipasang.
+        $readiness = $this->readiness();
+
+        if (! $readiness['ready']) {
+            Log::warning('Pengumuman tidak diputar: '.$readiness['reason']);
+
+            return false;
+        }
+
         $guard = 'announce-once:'.sha1($text);
 
         if (Cache::has($guard)) {
@@ -99,7 +157,13 @@ class AnnouncementService
 
         Cache::put($guard, true, now()->addSeconds($seconds));
 
-        return $this->speak($text);
+        try {
+            return $this->run($text);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal memutar pengumuman antrean: '.$e->getMessage());
+
+            return false;
+        }
     }
 
     /**

@@ -95,6 +95,34 @@ case "${1:-}" in
         echo
         exit 0
         ;;
+    --check)
+        # Periksa apakah pengumuman BISA dibunyikan di mesin ini.
+        # Keluar 0 bila siap, atau cetak alasan kegagalan lalu keluar 1.
+        # Dipakai AnnouncementService sebelum memutar, supaya aplikasi tidak
+        # melaporkan "diputar" padahal mesin suara belum terpasang.
+        missing=""
+
+        if [ ! -x "$PIPER_BIN" ]; then
+            missing="Mesin suara Piper belum terpasang di $PIPER_BIN"
+        elif [ ! -f "$MODEL" ]; then
+            missing="Model suara Bahasa Indonesia belum ada di $MODEL"
+        fi
+
+        if [ -z "$missing" ]; then
+            if ! command -v pw-play >/dev/null 2>&1; then
+                missing="Perintah pemutar audio (pw-play) tidak ditemukan"
+            elif [ -z "$(pilih_sink)" ]; then
+                missing="Tidak ada perangkat audio keluaran yang aktif"
+            fi
+        fi
+
+        if [ -n "$missing" ]; then
+            printf '%s' "$missing"
+            exit 1
+        fi
+
+        exit 0
+        ;;
 esac
 
 TEXT="${1:-}"

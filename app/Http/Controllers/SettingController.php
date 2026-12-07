@@ -47,9 +47,18 @@ class SettingController extends Controller
 
         // Nama perangkat audio yang akan dipakai untuk pengumuman. Hanya
         // informasi; null bila tidak bisa dideteksi (mis. server tanpa audio).
-        $outputDevice = app(AnnouncementService::class)->outputDevice();
+        $announce = app(AnnouncementService::class);
 
-        return view('settings.edit', compact('settings', 'polyclinics', 'services', 'doctors', 'doctorUsers', 'days', 'outputDevice'));
+        $outputDevice = $announce->outputDevice();
+
+        // Apakah mesin suara benar-benar siap di komputer ini. Tanpa ini,
+        // halaman terlihat normal padahal tidak akan ada suara sama sekali.
+        $announceReadiness = $announce->readiness();
+
+        return view('settings.edit', compact(
+            'settings', 'polyclinics', 'services', 'doctors', 'doctorUsers',
+            'days', 'outputDevice', 'announceReadiness',
+        ));
     }
 
     public function update(ClinicSettingRequest $request)
@@ -113,7 +122,14 @@ class SettingController extends Controller
             ->log('Menguji suara pengumuman antrean');
 
         if (! $played) {
-            return back()->with('error', 'Uji suara gagal diputar. Periksa perangkat audio di komputer ini (lihat /tmp/announce-queue.log).');
+            $service = app(\App\Services\AnnouncementService::class);
+            $readiness = $service->readiness();
+
+            $reason = $readiness['reason']
+                ?: 'Suara sedang tidak dapat diputar saat ini (mungkin baru saja diuji, coba lagi beberapa detik).';
+
+            return back()->with('error', 'Uji suara gagal: '.$reason
+                .' Jalankan "bash scripts/install-piper.sh" di komputer ini untuk memasang mesin suara.');
         }
 
         $device = app(\App\Services\AnnouncementService::class)->outputDevice();

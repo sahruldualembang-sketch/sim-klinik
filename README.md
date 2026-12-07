@@ -73,15 +73,22 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --seed
-npm install
-npm run build
 php artisan storage:link
 php artisan serve --host=127.0.0.1 --port=8002
 ```
 
 Buka `http://127.0.0.1:8002`.
 
-Untuk pengembangan frontend:
+CSS/JS hasil build (`public/build`) ikut di repositori, jadi `npm install` dan
+`npm run build` **tidak wajib** hanya untuk menjalankan aplikasi. Jalankan
+keduanya hanya bila Anda mengubah aset frontend:
+
+```bash
+npm install
+npm run build
+```
+
+Untuk pengembangan frontend dengan hot reload:
 
 ```bash
 npm run dev
@@ -92,14 +99,53 @@ npm run dev
 - **TV / monitor ruang tunggu:** buka `http://<alamat-server>:8002/antrean/display`,
   lalu tekan `F11` untuk fullscreen. Halaman ini sengaja tanpa sidebar/menu dan
   tidak memerlukan login. Nomor antrean, poli, dan dokter diperbarui otomatis
-  setiap 20 detik.
+  setiap 5 detik.
 - **Perangkat staf:** buka `/antrean` setelah login untuk memanggil pasien dan
   mengubah status. Untuk lanjut ke nomor berikutnya, klik **Panggil Berikutnya**
   — sistem memanggil antrean `Menunggu` dengan nomor terkecil pada poli yang
   sedang difilter. Bila filter kosong, tersedia tombol per poli
   (mis. `A-005 · Poli Umum (1)`) agar tidak mencampur nomor antar-poli.
-- Perubahan muncul di TV dalam maksimal 20 detik.
+- Perubahan muncul di TV dalam maksimal 5 detik.
 - Tombol "Layar antrean" di sidebar juga membuka URL display di tab baru.
+
+### Suara pengumuman antrean
+
+Layar TV **tidak** memutar suara. Browser memblokir audio tanpa klik pengguna
+(autoplay policy) dan layar TV tidak pernah diklik siapa pun, sehingga
+pengumuman dari browser tidak akan pernah berbunyi. Suara diputar oleh
+**server** ke perangkat audio yang aktif: HDMI TV bila TV tersambung, kalau
+tidak ke speaker komputer.
+
+Mesin suara tidak ikut repositori (ukurannya sekitar 112 MB), jadi harus
+dipasang sekali per komputer. Tanpa langkah ini panggilan antrean tetap
+berjalan normal, hanya suaranya yang tidak berbunyi dan halaman Pengaturan
+menampilkan pesan gagal yang jelas.
+
+```bash
+bash scripts/install-piper.sh      # tanpa sudo, mengunduh ~85 MB
+```
+
+Skrip itu memasang mesin sintesis Piper dan suara Bahasa Indonesia ke
+`~/.local/share/piper-sim-klinik`. Verifikasi:
+
+```bash
+bash scripts/announce-queue.sh --check                      # 0 = siap
+bash scripts/announce-queue.sh "Tes suara pengumuman antrean."
+cat /tmp/announce-queue.log                                 # harus ada baris PUTAR
+```
+
+Pengaturan suara ada di **Pengaturan → Suara Pengumuman**: sakelar
+Matikan/Nyalakan, tombol **Uji Suara**, dan teks pengumuman yang bisa diubah
+tanpa menyentuh kode (`{nomor}`, `{poli}`, `{dokter}`). Tombol Uji Suara tetap
+berbunyi walau sakelar sedang dimatikan, karena menekannya adalah permintaan
+eksplisit.
+
+Untuk memaksa perangkat tertentu:
+
+```bash
+ANNOUNCE_SINK=alsa_output.pci-0000_03_00.6.hdmi-stereo php artisan serve
+```
+
 
 ## 5. Pengujian
 
@@ -107,10 +153,14 @@ npm run dev
 php artisan test
 ```
 
-Hasil terakhir: **47 passed, 185 assertions**. Cakupan mencakup login/RBAC,
-registrasi dan kuota, antrean, RME + revisi, kasir dan pembayaran, laporan dan
-ekspor, API/webhook, lampiran penunjang privat, arsip/pemulihan pasien, profil
-dokter, dan audit jadwal.
+Hasil terakhir: **134 dari 136 lulus, 564 assertions**. Cakupan mencakup
+login/RBAC, registrasi dan kuota, antrean, suara pengumuman, RME + revisi,
+kasir dan pembayaran, laporan dan ekspor, API/webhook, lampiran penunjang
+privat, arsip/pemulihan pasien, profil dokter, dan audit jadwal.
+
+2 tes PDF/QR resep belum lulus di mesin ini karena ekstensi PHP `imagick`
+belum terpasang (`You need to install the imagick extension`). Ini kebutuhan
+lingkungan, bukan bug aplikasi. Pasang `php-imagick` untuk menjalankannya.
 
 Uji visual live dilakukan melalui browser headed; bukti screenshot berada di
 `artifacts/screenshots/`.

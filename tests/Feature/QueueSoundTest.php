@@ -335,4 +335,57 @@ class QueueSoundTest extends TestCase
         $response->assertSee('Bunyi singkat saat operator menekan tombol Panggil', false);
         $response->assertSee('form[action*="/panggil"]', false);
     }
+
+    /**
+     * Bug yang pernah terjadi: mesin suara tidak terpasang di komputer lain,
+     * sintesis gagal di latar belakang, tetapi speak() tetap melapor true
+     * sehingga Pengaturan menampilkan "diputar" tanpa ada suara sama sekali.
+     */
+    public function test_uji_suara_melaporkan_gagal_bila_mesin_suara_belum_terpasang(): void
+    {
+        Process::fake([
+            // Pemeriksaan kesiapan gagal...
+            '*--check*' => Process::result(
+                errorOutput: 'Mesin suara Piper belum terpasang di /home/x/.local/share/piper-sim-klinik/piper/piper',
+                exitCode: 1,
+            ),
+            // ...sehingga skrip pemutaran tidak boleh dipanggil sama sekali.
+            '*' => Process::result(),
+        ]);
+
+        $this->actingAs($this->admin())
+            ->post(route('settings.announce.test'))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        Process::assertNotRan(fn ($process) => str_contains(
+            is_array($process->command) ? implode(' ', $process->command) : $process->command,
+            'Uji suara pengumuman antrean'
+        ));
+    }
+
+    /**
+     * Saat mesin suara belum terpasang, panggilan antrean tetap harus jalan.
+     * Suara gagal tidak boleh menggagalkan pelayanan pasien.
+     */
+    public function test_panggilan_antrean_tetap_berjalan_walau_suara_gagal(): void
+    {
+        Process::fake([
+            '*--check*' => Process::result(errorOutput: 'piper belum terpasang', exitCode: 1),
+            '*' => Process::result(),
+        ]);
+
+        $doctor = $this->doctorFor('dokter@klinik.test');
+        $patient = $this->patient('Pasien Tetap Jalan', 'RM-S-030', '3171000000000231');
+        $visit = $this->visitFor($doctor, $patient, 'KUN-S-0030', 1, Visit::STATUS_MENUNGGU);
+
+        $this->actingAs($this->admin())
+            ->post(route('queues.call-next'))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('visits', [
+            'id' => $visit->id,
+            'status' => Visit::STATUS_DIPANGGIL,
+        ]);
+    }
 }
