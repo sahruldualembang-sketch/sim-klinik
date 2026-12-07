@@ -125,8 +125,11 @@ menampilkan pesan gagal yang jelas.
 bash scripts/install-piper.sh      # tanpa sudo, mengunduh ~85 MB
 ```
 
-Skrip itu memasang mesin sintesis Piper dan suara Bahasa Indonesia ke
-`~/.local/share/piper-sim-klinik`. Verifikasi:
+Skrip itu mendukung **Linux, macOS, dan Windows (lewat WSL atau Git Bash)**.
+Panduan lengkap per sistem operasi, termasuk cara menampilkan layar antrean di
+smart TV: **[docs/INSTALASI.md](docs/INSTALASI.md)**.
+
+Verifikasi:
 
 ```bash
 bash scripts/announce-queue.sh --check                      # 0 = siap

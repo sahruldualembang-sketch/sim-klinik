@@ -19,17 +19,80 @@ PIDFILE="${ANNOUNCE_PIDFILE:-${TMPDIR:-/tmp}/announce-queue.pid}"
 
 # PipeWire butuh XDG_RUNTIME_DIR. Server web bisa saja dijalankan tanpa
 # variabel ini (mis. lewat systemd atau cron), jadi dipasang di sini.
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+# Hanya relevan di Linux; macOS dan Windows tidak memakainya.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ "$(uname -s 2>/dev/null)" = "Linux" ]; then
+    if command -v id >/dev/null 2>&1; then
+        XDG_RUNTIME_DIR="/run/user/$(id -u)"
+        [ -d "$XDG_RUNTIME_DIR" ] && export XDG_RUNTIME_DIR
+    fi
+fi
+
+# Linux memakai LD_LIBRARY_PATH, macOS memakai DYLD_LIBRARY_PATH. Keduanya
+# dipasang supaya skrip yang sama jalan di kedua sistem.
 export LD_LIBRARY_PATH="$PIPER_HOME/piper:${LD_LIBRARY_PATH:-}"
+export DYLD_LIBRARY_PATH="$PIPER_HOME/piper:${DYLD_LIBRARY_PATH:-}"
+
+# Pilih pemutar audio sesuai sistem yang tersedia.
+#
+#   Linux + PipeWire : pw-play  (bisa memilih perangkat lewat --target)
+#   Linux + Pulse    : paplay
+#   Linux + ALSA     : aplay
+#   macOS            : afplay  (bawaan macOS, selalu ada)
+#   Windows          : powershell (System.Media.SoundPlayer, selalu ada)
+#
+# ANNOUNCE_PLAYER memaksa pemutar tertentu.
+pilih_player() {
+    if [ -n "${ANNOUNCE_PLAYER:-}" ]; then
+        printf '%s' "$ANNOUNCE_PLAYER"
+        return
+    fi
+
+    local c
+    for c in pw-play paplay aplay afplay; do
+        if command -v "$c" >/dev/null 2>&1; then
+            printf '%s' "$c"
+            return
+        fi
+    done
+
+    # Windows (Git Bash / MSYS): tidak ada pemutar Unix, tetapi PowerShell
+    # selalu ada dan bisa memutar WAV lewat System.Media.SoundPlayer.
+    for c in powershell.exe powershell pwsh.exe pwsh; do
+        if command -v "$c" >/dev/null 2>&1; then
+            printf '%s' "$c"
+            return
+        fi
+    done
+
+    printf ''
+}
+
+
+# Piper untuk Windows bernama piper.exe. Dicari otomatis supaya satu skrip
+# bisa dipakai di Linux, macOS, dan Windows (Git Bash / WSL).
+if [ ! -x "$PIPER_BIN" ] && [ -x "$PIPER_HOME/piper/piper.exe" ]; then
+    PIPER_BIN="$PIPER_HOME/piper/piper.exe"
+fi
 
 # Pilih perangkat keluaran.
 #
 # Urutan: ANNOUNCE_SINK (paksa manual) -> HDMI bila TV tersambung ->
 # sink bawaan sistem. Dipilih ulang setiap kali dipanggil, jadi menyalakan
 # atau mencabut kabel HDMI langsung ikut terpakai tanpa restart.
+#
+# Hanya Linux/PipeWire yang bisa memilih perangkat per aplikasi. Di macOS
+# dan Windows pemilihan perangkat dilakukan lewat pengaturan sistem, jadi
+# fungsi ini mengembalikan kosong dan pemutaran memakai perangkat bawaan.
 pilih_sink() {
     if [ -n "${ANNOUNCE_SINK:-}" ]; then
         printf '%s' "$ANNOUNCE_SINK"
+        return
+    fi
+
+    # wpctl hanya ada di Linux/PipeWire. Di macOS dan Windows pemilihan
+    # perangkat tidak bisa per-aplikasi, jadi cukup pakai bawaan sistem.
+    if ! command -v wpctl >/dev/null 2>&1; then
+        printf ''
         return
     fi
 
@@ -109,9 +172,9 @@ case "${1:-}" in
         fi
 
         if [ -z "$missing" ]; then
-            if ! command -v pw-play >/dev/null 2>&1; then
-                missing="Perintah pemutar audio (pw-play) tidak ditemukan"
-            elif [ -z "$(pilih_sink)" ]; then
+            if [ -z "$(pilih_player)" ]; then
+                missing="Tidak ada pemutar audio (pw-play/paplay/aplay/afplay) di sistem ini"
+            elif command -v wpctl >/dev/null 2>&1 && [ -z "$(pilih_sink)" ]; then
                 missing="Tidak ada perangkat audio keluaran yang aktif"
             fi
         fi
@@ -131,6 +194,7 @@ TEXT="${1:-}"
 # Hentikan pengumuman sebelumnya supaya dua nomor tidak berbunyi bertumpuk
 # ketika operator memanggil cepat berturut-turut. Skrip ini dijalankan dengan
 # setsid, jadi PID-nya juga PGID dan seluruh anak (piper/pw-play) ikut berhenti.
+# `kill -0` dan kill grup proses tidak ada di Windows, jadi dibungkus.
 if [ -f "$PIDFILE" ]; then
     OLD="$(cat "$PIDFILE" 2>/dev/null || true)"
     if [ -n "$OLD" ] && [ "$OLD" != "$$" ] && kill -0 "$OLD" 2>/dev/null; then
@@ -141,16 +205,31 @@ fi
 echo $$ > "$PIDFILE"
 trap 'rm -f "$PIDFILE"' EXIT
 
-OUT="$(mktemp /tmp/announce-XXXXXX.wav)"
+# mktemp berbeda antar sistem; gunakan TMPDIR bila ada.
+OUT="$(mktemp "${TMPDIR:-/tmp}/announce-XXXXXX.wav")"
+
+# piper.exe tidak memahami path gaya Unix (/c/Users/...), jadi path
+# diterjemahkan ke gaya Windows lewat cygpath bila tersedia.
+MODEL_ARG="$MODEL"
+OUT_ARG="$OUT"
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+        if command -v cygpath >/dev/null 2>&1; then
+            MODEL_ARG="$(cygpath -w "$MODEL")"
+            OUT_ARG="$(cygpath -w "$OUT")"
+        fi
+        ;;
+esac
 
 # 1. Suara utama: Piper neural Bahasa Indonesia.
 if [ -x "$PIPER_BIN" ] && [ -f "$MODEL" ]; then
-    printf '%s' "$TEXT" | "$PIPER_BIN" --model "$MODEL" --output_file "$OUT" >>"$LOG" 2>&1
+    printf '%s' "$TEXT" | "$PIPER_BIN" --model "$MODEL_ARG" --output_file "$OUT_ARG" >>"$LOG" 2>&1
 else
     echo "[$(date +%T)] piper tidak ditemukan: $PIPER_BIN" >>"$LOG"
 fi
 
 # 2. Cadangan: espeak-ng bawaan paket Piper, supaya tetap ada suara.
+# Windows tidak menyertakan espeak-ng.exe, jadi bagian ini dilewati di sana.
 if [ ! -s "$OUT" ]; then
     ES="$PIPER_HOME/piper/espeak-ng"
     if [ -x "$ES" ]; then
@@ -162,13 +241,42 @@ fi
 # 3. Putar.
 if [ -s "$OUT" ]; then
     SINK="$(pilih_sink)"
+    PLAYER="$(pilih_player)"
 
-    echo "[$(date +%T)] PUTAR sink=${SINK:-bawaan} len=${#TEXT} txt=${TEXT:0:80}" >>"$LOG"
+    echo "[$(date +%T)] PUTAR player=${PLAYER:-tidak ada} sink=${SINK:-bawaan} len=${#TEXT} txt=${TEXT:0:80}" >>"$LOG"
 
-    if [ -n "$SINK" ]; then
-        pw-play --target "$SINK" "$OUT" >>"$LOG" 2>&1 || aplay -q "$OUT" >>"$LOG" 2>&1
+    if [ -z "$PLAYER" ]; then
+        echo "[$(date +%T)] GAGAL putar: tidak ada pemutar audio" >>"$LOG"
     else
-        pw-play "$OUT" >>"$LOG" 2>&1 || aplay -q "$OUT" >>"$LOG" 2>&1
+        case "$PLAYER" in
+            pw-play|paplay)
+                if [ -n "$SINK" ]; then
+                    "$PLAYER" --target "$SINK" "$OUT" >>"$LOG" 2>&1
+                else
+                    "$PLAYER" "$OUT" >>"$LOG" 2>&1
+                fi
+                ;;
+            aplay)
+                "$PLAYER" -q "$OUT" >>"$LOG" 2>&1
+                ;;
+            afplay)
+                "$PLAYER" "$OUT" >>"$LOG" 2>&1
+                ;;
+            powershell*|pwsh*)
+                # PowerShell butuh path gaya Windows. cygpath menerjemahkan
+                # /tmp/... menjadi C:\Users\...\Temp\... di Git Bash.
+                WINOUT="$OUT"
+                if command -v cygpath >/dev/null 2>&1; then
+                    WINOUT="$(cygpath -w "$OUT")"
+                fi
+                "$PLAYER" -NoProfile -Command \
+                    "(New-Object Media.SoundPlayer '${WINOUT//\'/\'\'}').PlaySync()" \
+                    >>"$LOG" 2>&1
+                ;;
+            *)
+                "$PLAYER" "$OUT" >>"$LOG" 2>&1
+                ;;
+        esac
     fi
 else
     echo "[$(date +%T)] GAGAL sintesis len=${#TEXT} txt=${TEXT:0:80}" >>"$LOG"

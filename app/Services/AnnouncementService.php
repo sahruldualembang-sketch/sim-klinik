@@ -221,8 +221,15 @@ class AnnouncementService
         // Tanpa ini, PHP bisa mematikan proses anak saat request berakhir.
         // Tanda "&" membuat perintah kembali seketika, sehingga respons HTTP
         // tidak menunggu audio selesai.
+        //
+        // setsid hanya ada di Linux. Di macOS/Windows perintahnya diganti
+        // nohup saja; tanpa setsid proses anak tetap berjalan, hanya
+        // penghentian pengumuman sebelumnya memakai jalur cadangan.
+        $detach = PHP_OS_FAMILY === 'Linux' ? 'setsid nohup' : 'nohup';
+
         $command = sprintf(
-            'setsid nohup bash %s %s >/dev/null 2>&1 </dev/null &',
+            '%s bash %s %s >/dev/null 2>&1 </dev/null &',
+            $detach,
             escapeshellarg($script),
             escapeshellarg($text),
         );
@@ -241,10 +248,16 @@ class AnnouncementService
     {
         $uid = function_exists('posix_getuid') ? posix_getuid() : (int) getmyuid();
 
+        // PATH harus memuat lokasi Homebrew (/opt/homebrew/bin, /usr/local/bin)
+        // karena afplay di macOS dan pw-play di Linux bisa berada di sana.
+        // Tanpa ini, server yang dijalankan dari GUI tidak menemukan pemutar.
+        $path = getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin';
+
         return [
             'XDG_RUNTIME_DIR' => getenv('XDG_RUNTIME_DIR') ?: '/run/user/'.$uid,
-            'PATH' => '/usr/local/bin:/usr/bin:/bin',
+            'PATH' => $path.':/opt/homebrew/bin:/opt/homebrew/sbin',
             'HOME' => (string) (getenv('HOME') ?: '/root'),
+            'TMPDIR' => (string) (getenv('TMPDIR') ?: sys_get_temp_dir()),
         ];
     }
 }
