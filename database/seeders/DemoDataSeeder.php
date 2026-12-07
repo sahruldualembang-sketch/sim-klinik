@@ -29,6 +29,16 @@ class DemoDataSeeder extends Seeder
 
     public function run(): void
     {
+        // Seeder ini membuat data dari nol, bukan menyinkronkan. Menjalankannya
+        // dua kali akan menggandakan pasien dan kunjungan (dan gagal karena NIK
+        // serta nomor kunjungan unik). Karena itu, kalau data demo sudah ada,
+        // lewati saja — pemakaian normal cukup sekali saat instalasi.
+        if (Patient::query()->where('nik', 'like', '3171%')->exists()) {
+            $this->command?->warn('Data demo sudah ada, DemoDataSeeder dilewati.');
+
+            return;
+        }
+
         $numbers = app(DocumentNumberService::class);
         $invoices = app(InvoiceService::class);
 

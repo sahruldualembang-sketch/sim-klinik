@@ -88,13 +88,29 @@ class ClinicSeeder extends Seeder
 
         $doctor = Doctor::query()->whereHas('user', fn ($q) => $q->where('email', 'dokter@klinik.test'))->first();
         if ($doctor) {
-            DoctorScheduleOverride::query()->updateOrCreate(
-                ['doctor_id' => $doctor->id, 'date' => today()->addDays(7)->toDateString()],
-                [
+            $date = today()->addDays(7);
+
+            // Kolom date disimpan sebagai datetime, sehingga pencarian dengan
+            // string 'Y-m-d' tidak pernah cocok dan updateOrCreate berakhir
+            // dengan insert yang melanggar indeks unik. Bandingkan per tanggal.
+            $override = DoctorScheduleOverride::query()
+                ->where('doctor_id', $doctor->id)
+                ->whereDate('date', $date->toDateString())
+                ->first();
+
+            if ($override) {
+                $override->update([
                     'is_available' => false,
                     'reason' => 'Cuti tahunan',
-                ]
-            );
+                ]);
+            } else {
+                DoctorScheduleOverride::query()->create([
+                    'doctor_id' => $doctor->id,
+                    'date' => $date->toDateString(),
+                    'is_available' => false,
+                    'reason' => 'Cuti tahunan',
+                ]);
+            }
         }
     }
 }
