@@ -26,8 +26,12 @@
 /storage/app/private/
 /storage/app/public/*
 !/storage/app/public/.gitignore
-/storage/framework/
-/storage/logs/
+# storage/framework dan storage/logs TIDAK diabaikan seluruhnya: setiap
+# subfolder menyimpan .gitignore penanda (isinya "*" + "!.gitignore").
+# Tanpa file itu, folder kosong tidak ikut ter-clone dan Laravel gagal dengan
+# "Please provide a valid cache path".
+/storage/framework/cache/laravel-excel/
+/storage/logs/*.log
 /database/*.sqlite
 /database/*.sqlite-journal
 /database/*.sqlite-wal
