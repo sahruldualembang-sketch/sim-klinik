@@ -75,6 +75,83 @@
                     </div>
 
                     <div class="card card-pad">
+                        <h2 class="text-[13.5px] font-extrabold text-ink">Teks pengumuman antrean (suara)</h2>
+                        <p class="mt-1 text-[10.5px] font-medium text-muted">
+                            Kalimat yang dibacakan saat nomor antrean dipanggil. Gunakan placeholder
+                            <code class="rounded bg-[#f4f5fa] px-1 py-0.5 font-bold">{nomor}</code>,
+                            <code class="rounded bg-[#f4f5fa] px-1 py-0.5 font-bold">{poli}</code>, dan
+                            <code class="rounded bg-[#f4f5fa] px-1 py-0.5 font-bold">{dokter}</code> —
+                            akan diganti otomatis dengan data antrean.
+                        </p>
+                        <div class="mt-4 space-y-3">
+                            <div>
+                                <label class="label">Kalimat saat nomor dipanggil</label>
+                                <textarea name="announce_template" rows="2" class="input" maxlength="300"
+                                    placeholder="Nomor antrean {nomor}, silakan menuju {poli}.">{{ old('announce_template', $settings->announce_template ?: 'Nomor antrean {nomor}, silakan menuju {poli}.') }}</textarea>
+                                <p class="mt-1 text-[9.5px] font-medium text-faint">
+                                    Contoh hasil: <span class="font-semibold">Nomor antrean B-003, silakan menuju Poli Gigi.</span>
+                                    Jika poli/dokter kosong, bagian itu otomatis dibersihkan.
+                                </p>
+                            </div>
+                            <div>
+                                <label class="label">Kalimat tombol "Uji Suara"</label>
+                                <input type="text" name="announce_test_text" class="input" maxlength="300"
+                                    value="{{ old('announce_test_text', $settings->announce_test_text ?: 'Uji suara pengumuman antrean. Nomor antrean B 0 0 3, silakan menuju Poli Gigi.') }}">
+                            </div>
+                            <label class="flex items-center gap-2 text-[11px] font-semibold text-ink">
+                                <input type="checkbox" name="announce_doctor" value="1" class="h-4 w-4 rounded border-slate-300"
+                                    @checked(old('announce_doctor', $settings->announce_doctor))>
+                                Sebutkan nama dokter dalam pengumuman
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="card card-pad">
+                        <h2 class="text-[13.5px] font-extrabold text-ink">Suara pengumuman</h2>
+                        <p class="mt-1 text-[10.5px] font-medium text-muted">
+                            Suara diputar oleh komputer ini ke perangkat audio yang sedang aktif —
+                            TV bila tersambung lewat HDMI, kalau tidak speaker komputer.
+                            Layar antrean sendiri tidak memutar suara.
+                        </p>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-[#f8f9fd] px-4 py-3">
+                            <span class="flex items-center gap-2 text-[11.5px] font-bold {{ ($settings->announce_sound_enabled ?? true) ? 'text-emerald-700' : 'text-slate-500' }}">
+                                <span class="h-2 w-2 rounded-full {{ ($settings->announce_sound_enabled ?? true) ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                                {{ ($settings->announce_sound_enabled ?? true) ? 'Suara aktif' : 'Suara nonaktif' }}
+                            </span>
+                            <span class="text-[10px] font-medium text-faint">
+                                {{ ($settings->announce_sound_enabled ?? true)
+                                    ? 'Setiap nomor yang dipanggil akan diumumkan.'
+                                    : 'Nomor tetap tampil di layar, tanpa suara.' }}
+                            </span>
+                            @if ($outputDevice)
+                                <span class="ml-auto text-[10px] font-semibold text-muted">
+                                    Perangkat: <span class="font-bold text-ink">{{ $outputDevice }}</span>
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <button type="submit" form="announce-toggle-form" class="btn-secondary btn-sm">
+                                <x-icon name="{{ ($settings->announce_sound_enabled ?? true) ? 'x' : 'bell' }}" class="h-3.5 w-3.5" />
+                                {{ ($settings->announce_sound_enabled ?? true) ? 'Matikan Suara' : 'Nyalakan Suara' }}
+                            </button>
+                            <button type="submit" form="announce-test-form" class="btn-secondary btn-sm">
+                                <x-icon name="bell" class="h-3.5 w-3.5" /> Uji Suara
+                            </button>
+                            <span class="text-[10px] font-medium text-faint">
+                                Uji suara langsung berbunyi saat tombol ditekan{{ ($settings->announce_sound_enabled ?? true) ? '.' : ', walau suara sedang nonaktif.' }}
+                            </span>
+                        </div>
+
+                        @if ($settings->announce_test_sent_at)
+                            <p class="mt-2 text-[9.5px] font-medium text-faint">
+                                Uji suara terakhir: {{ $settings->announce_test_sent_at->diffForHumans() }}.
+                            </p>
+                        @endif
+                    </div>
+
+                    <div class="card card-pad">
                         <h2 class="text-[13.5px] font-extrabold text-ink">Jam operasional</h2>
                         <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                             @foreach ($days as $day)
@@ -421,4 +498,12 @@
             </div></template>
         </div>
     </div>
+
+    {{-- Form terpisah: kirim uji suara & nyalakan/matikan suara (tidak boleh di dalam form pengaturan). --}}
+    <form id="announce-test-form" method="POST" action="{{ route('settings.announce.test') }}" class="hidden">
+        @csrf
+    </form>
+    <form id="announce-toggle-form" method="POST" action="{{ route('settings.announce.toggle') }}" class="hidden">
+        @csrf
+    </form>
 </x-app-layout>

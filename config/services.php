@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pengumuman antrean (suara)
+    |--------------------------------------------------------------------------
+    |
+    | Suara diputar oleh server lewat skrip ini, bukan oleh browser layar
+    | antrean. Lihat App\Services\AnnouncementService.
+    |
+    */
+    'announce' => [
+        'binary' => env('ANNOUNCE_SAY_BIN', base_path('scripts/announce-queue.sh')),
+    ],
+
 ];

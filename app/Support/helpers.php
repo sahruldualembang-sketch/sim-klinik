@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ClinicSetting;
+use App\Support\SettingCache;
 use Illuminate\Support\Carbon;
 
 if (! function_exists('setting')) {
@@ -9,21 +10,63 @@ if (! function_exists('setting')) {
      */
     function setting(?string $key = null, mixed $default = null): mixed
     {
-        static $settings = false;
-
-        if ($settings === false) {
-            try {
-                $settings = ClinicSetting::query()->first();
-            } catch (Throwable) {
-                $settings = null;
-            }
-        }
+        $settings = SettingCache::get();
 
         if ($key === null) {
             return $settings;
         }
 
         return $settings?->{$key} ?? $default;
+    }
+}
+
+if (! function_exists('announce_text')) {
+    /**
+     * Rakit kalimat pengumuman antrean dari template yang bisa diubah
+     * di halaman Pengaturan.
+     *
+     * Placeholder: {nomor}, {poli}, {dokter}
+     * Placeholder yang datanya kosong akan dibersihkan agar kalimat tidak
+     * menyisakan koma atau spasi ganda.
+     */
+    function announce_text(?string $code, ?string $poly = null, ?string $doctor = null): string
+    {
+        $template = setting('announce_template')
+            ?: 'Nomor antrean {nomor}, silakan menuju {poli}.';
+
+        // Nama dokter hanya dipakai bila diaktifkan di Pengaturan.
+        if (! setting('announce_doctor')) {
+            $doctor = null;
+        }
+
+        $replace = [
+            '{nomor}' => (string) ($code ?? ''),
+            '{poli}' => filled($poly) ? (string) $poly : 'loket pendaftaran',
+            '{dokter}' => (string) ($doctor ?? ''),
+        ];
+
+        // Hanya {dokter} yang benar-benar opsional. {poli} selalu punya
+        // fallback agar kalimat tidak menggantung ("silakan menuju.").
+        $optional = ['{dokter}' => $doctor];
+
+        foreach ($optional as $token => $value) {
+            if (filled($value)) {
+                continue;
+            }
+
+            $template = preg_replace('/\s*,\s*' . preg_quote($token, '/') . '/u', '', $template);
+            $template = preg_replace('/' . preg_quote($token, '/') . '\s*,\s*/u', '', $template);
+            $template = str_replace($token, '', $template);
+        }
+
+        $text = strtr($template, $replace);
+
+        // Rapikan sisa tanda baca dan spasi.
+        $text = preg_replace('/\s*,\s*(?=[,.])/u', '', $text);
+        $text = preg_replace('/\s{2,}/u', ' ', $text);
+        $text = preg_replace('/\s+([,.])/u', '$1', $text);
+
+        return trim($text);
     }
 }
 

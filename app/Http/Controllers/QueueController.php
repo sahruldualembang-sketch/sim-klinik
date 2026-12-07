@@ -6,6 +6,7 @@ use App\Models\Doctor;
 use App\Models\Polyclinic;
 use App\Models\Visit;
 use App\Models\User;
+use App\Services\AnnouncementService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -130,6 +131,65 @@ class QueueController extends Controller
         return view('queues.display', compact('visits', 'called'));
     }
 
+    /**
+     * Data layar antrean dalam JSON.
+     *
+     * Dipakai layar TV untuk memperbarui tampilan tanpa memuat ulang halaman.
+     * Layar ini murni visual: suara pengumuman diputar server, bukan browser.
+     */
+    public function displayData()
+    {
+        $called = Visit::query()
+            ->whereDate('visit_date', today())
+            ->active()
+            ->where('status', Visit::STATUS_DIPANGGIL)
+            ->whereNotNull('called_at')
+            ->with(['polyclinic', 'doctor.user'])
+            ->latest('called_at')
+            ->first();
+
+        $visits = Visit::query()
+            ->whereDate('visit_date', today())
+            ->active()
+            ->with(['polyclinic', 'doctor.user'])
+            ->orderBy('polyclinic_id')
+            ->orderBy('queue_number')
+            ->get();
+
+        return response()->json([
+            'called' => $called ? [
+                'id' => $called->id,
+                'code' => $called->queue_code,
+                'poly' => $called->polyclinic?->name,
+                'doctor' => $called->doctor?->user?->name,
+                'called_at' => $called->called_at?->toISOString(),
+            ] : null,
+            // Daftar antrean per poli. Tanpa ini, daftar di layar TV hanya
+            // berubah saat halaman dimuat ulang.
+            'groups' => $visits
+                ->groupBy('polyclinic_id')
+                ->map(function ($polyVisits) {
+                    $poly = $polyVisits->first()->polyclinic;
+
+                    return [
+                        'poly' => $poly?->name,
+                        'color' => $poly?->color ?? '#4f46e5',
+                        'count' => $polyVisits->count(),
+                        'codes' => $polyVisits->take(10)->pluck('queue_code')->all(),
+                        'ids' => $polyVisits->take(10)->pluck('id')->all(),
+                    ];
+                })
+                ->values(),
+            'stats' => [
+                'total' => $visits->count(),
+                'called' => $visits->where('status', Visit::STATUS_DIPANGGIL)->count(),
+                'waiting' => $visits->where('status', 'menunggu')->count(),
+                'polyclinics' => $visits->groupBy('polyclinic_id')->count(),
+            ],
+            'updated_at' => now()->toIso8601String(),
+        ]);
+    }
+
     public function callNext(Request $request)
     {
         $data = $request->validate([
@@ -154,6 +214,7 @@ class QueueController extends Controller
         ]);
 
         $this->notifyCalled($next);
+        $this->announceCalled($next);
 
         return back()->with('success', "Antrean berikutnya {$next->queue_code} dipanggil.");
     }
@@ -169,6 +230,7 @@ class QueueController extends Controller
             ]);
 
             $this->notifyCalled($visit);
+            $this->announceCalled($visit);
 
             return back()->with('success', "Antrean {$visit->queue_code} dipanggil.");
         }
@@ -207,6 +269,11 @@ class QueueController extends Controller
             'finished_at' => $target === Visit::STATUS_SELESAI ? now() : $visit->finished_at,
         ]);
 
+        // Memanggil ulang lewat perubahan status juga harus terdengar.
+        if ($target === Visit::STATUS_DIPANGGIL) {
+            $this->announceCalled($visit->refresh());
+        }
+
         activity('antrean')
             ->performedOn($visit)
             ->causedBy($request->user())
@@ -226,6 +293,25 @@ class QueueController extends Controller
             app(NotificationService::class)->notifyPatientCalled($visit);
         } catch (Throwable) {
             // Abaikan: pemanggilan antrean tetap berhasil.
+        }
+    }
+
+    /**
+     * Bunyikan pengumuman nomor antrean lewat speaker perangkat ini.
+     *
+     * Suara tidak lagi diputar browser layar TV (browser memblokir audio
+     * tanpa klik pengguna, dan layar TV tidak pernah diklik). Pemutaran
+     * dilakukan server sehingga tombol langsung berbunyi.
+     *
+     * Kegagalan audio tidak boleh menggagalkan pemanggilan antrean.
+     */
+    protected function announceCalled(Visit $visit): void
+    {
+        try {
+            $visit->loadMissing(['polyclinic', 'doctor.user']);
+            app(AnnouncementService::class)->announceVisit($visit);
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 }

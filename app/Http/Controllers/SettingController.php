@@ -8,6 +8,8 @@ use App\Models\Doctor;
 use App\Models\Polyclinic;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\AnnouncementService;
+use App\Support\SettingCache;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -43,7 +45,11 @@ class SettingController extends Controller
 
         $days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
-        return view('settings.edit', compact('settings', 'polyclinics', 'services', 'doctors', 'doctorUsers', 'days'));
+        // Nama perangkat audio yang akan dipakai untuk pengumuman. Hanya
+        // informasi; null bila tidak bisa dideteksi (mis. server tanpa audio).
+        $outputDevice = app(AnnouncementService::class)->outputDevice();
+
+        return view('settings.edit', compact('settings', 'polyclinics', 'services', 'doctors', 'doctorUsers', 'days', 'outputDevice'));
     }
 
     public function update(ClinicSettingRequest $request)
@@ -51,11 +57,24 @@ class SettingController extends Controller
         $settings = ClinicSetting::query()->firstOrCreate([]);
         $data = $request->validated();
 
+        // Checkbox tidak dikirim browser saat tidak dicentang, jadi nilainya
+        // harus di-set eksplisit agar bisa dimatikan kembali.
+        $data['announce_doctor'] = $request->boolean('announce_doctor');
+
+        // Suara pengumuman punya tombol khusus di kartu "Suara pengumuman".
+        // Jangan diubah lewat form profil: kalau ikut di-set di sini,
+        // menyimpan profil akan mematikan suara tanpa disadari.
+        unset($data['announce_sound_enabled']);
+
         if ($request->hasFile('logo')) {
             $data['logo_path'] = $request->file('logo')->store('clinic', 'public');
         }
 
         $settings->update($data);
+
+        // Cache pengaturan per request harus dibuang agar perubahan langsung
+        // terpakai pada request yang sama (mis. redirect lalu render ulang).
+        SettingCache::forget();
 
         activity('pengaturan')
             ->causedBy($request->user())
@@ -63,6 +82,67 @@ class SettingController extends Controller
             ->log('Memperbarui pengaturan klinik');
 
         return back()->with('success', 'Pengaturan klinik berhasil disimpan.');
+    }
+
+    /**
+     * Uji suara: putar kalimat uji lewat speaker perangkat ini.
+     *
+     * Sebelumnya uji suara dikirim ke layar TV sebagai token, lalu browser
+     * TV yang membacakannya. Cara itu bergantung pada izin audio browser
+     * (harus ada klik di layar TV) dan menunggu polling 5 detik, sehingga
+     * tombol terasa "tidak berbunyi". Sekarang suara diputar langsung oleh
+     * server, jadi tombol ditekan -> langsung terdengar.
+     */
+    public function testAnnouncement(Request $request)
+    {
+        abort_unless($request->user()?->can('settings.manage'), 403);
+
+        $settings = ClinicSetting::query()->firstOrCreate([]);
+        $settings->update(['announce_test_sent_at' => now()]);
+
+        SettingCache::forget();
+
+        $text = setting('announce_test_text')
+            ?: 'Uji suara pengumuman antrean. Nomor antrean B 0 0 3, silakan menuju Poli Gigi.';
+
+        $played = app(\App\Services\AnnouncementService::class)->speakOnce($text);
+
+        activity('pengaturan')
+            ->causedBy($request->user())
+            ->withProperties(['played' => $played])
+            ->log('Menguji suara pengumuman antrean');
+
+        if (! $played) {
+            return back()->with('error', 'Uji suara gagal diputar. Periksa perangkat audio di komputer ini (lihat /tmp/announce-queue.log).');
+        }
+
+        $device = app(\App\Services\AnnouncementService::class)->outputDevice();
+
+        return back()->with('success', 'Uji suara diputar sekarang'
+            . ($device ? " lewat {$device}." : '.'));
+    }
+
+    /**
+     * Nyalakan/matikan pengumuman suara tanpa harus menyimpan seluruh form.
+     */
+    public function toggleAnnouncement(Request $request)
+    {
+        abort_unless($request->user()?->can('settings.manage'), 403);
+
+        $settings = ClinicSetting::query()->firstOrCreate([]);
+        $enabled = ! (bool) $settings->announce_sound_enabled;
+
+        $settings->update(['announce_sound_enabled' => $enabled]);
+        SettingCache::forget();
+
+        activity('pengaturan')
+            ->causedBy($request->user())
+            ->withProperties(['enabled' => $enabled])
+            ->log($enabled ? 'Mengaktifkan suara pengumuman antrean' : 'Menonaktifkan suara pengumuman antrean');
+
+        return back()->with('success', $enabled
+            ? 'Suara pengumuman diaktifkan. Nomor yang dipanggil akan diumumkan.'
+            : 'Suara pengumuman dinonaktifkan. Nomor tetap tampil di layar, tanpa suara.');
     }
 
     public function storePolyclinic(Request $request)

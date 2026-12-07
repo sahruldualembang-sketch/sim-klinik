@@ -29,6 +29,7 @@ Route::get('/', function () {
 
 // Layar antrean ruang tunggu: hanya menampilkan nomor antrean, poli, dan dokter.
 Route::get('antrean/display', [QueueController::class, 'display'])->name('queues.display');
+Route::get('antrean/display/data', [QueueController::class, 'displayData'])->name('queues.display.data');
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
@@ -107,6 +108,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Pengaturan klinik & master data
     Route::get('pengaturan', [SettingController::class, 'edit'])->middleware('can:settings.view')->name('settings.edit');
     Route::put('pengaturan', [SettingController::class, 'update'])->middleware('can:settings.manage')->name('settings.update');
+    Route::post('pengaturan/uji-suara', [SettingController::class, 'testAnnouncement'])->middleware('can:settings.manage')->name('settings.announce.test');
+    Route::post('pengaturan/suara', [SettingController::class, 'toggleAnnouncement'])->middleware('can:settings.manage')->name('settings.announce.toggle');
     Route::post('pengaturan/poli', [SettingController::class, 'storePolyclinic'])->middleware('can:settings.manage')->name('settings.polyclinics.store');
     Route::put('pengaturan/poli/{polyclinic}', [SettingController::class, 'updatePolyclinic'])->middleware('can:settings.manage')->name('settings.polyclinics.update');
     Route::delete('pengaturan/poli/{polyclinic}', [SettingController::class, 'destroyPolyclinic'])->middleware('can:settings.manage')->name('settings.polyclinics.destroy');

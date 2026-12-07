@@ -180,8 +180,10 @@ class DashboardRoleTest extends TestCase
 
         $response->assertOk();
         $response->assertViewHas('called', fn ($visit) => $visit->id === $called->id);
-        $response->assertDontSee('Belum ada pasien dipanggil');
-        // Nomor antrean yang dipanggil tampil di panel besar "Sedang dipanggil".
+        // Blok "belum ada pasien dipanggil" selalu ada di DOM (layar tidak
+        // reload, jadi tampilan diperbarui di tempat) tetapi disembunyikan.
+        $response->assertSee('id="called-card" data-visible="1"', false);
+        $response->assertSee('id="called-empty" data-visible="0"', false);
         $response->assertSee($called->queue_code);
         // Kunjungan yang sedang diperiksa dokter tetap ada di daftar antrean,
         // tapi bukan yang tampil sebagai panggilan terakhir.
@@ -201,7 +203,8 @@ class DashboardRoleTest extends TestCase
 
         $response->assertOk();
         $response->assertViewHas('called', null);
-        $response->assertSee('Belum ada pasien dipanggil');
+        $response->assertSee('id="called-empty" data-visible="1"', false);
+        $response->assertSee('id="called-card" data-visible="0"', false);
     }
 
     public function test_halaman_kontrol_antrean_latest_call_mengikuti_aturan_yang_sama(): void
