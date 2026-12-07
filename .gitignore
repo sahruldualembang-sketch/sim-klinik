@@ -14,7 +14,8 @@
 /.zed
 /auth.json
 /node_modules
-/public/build
+# public/build sengaja DILACAK: aset hasil build ikut disimpan supaya hasil
+# checkout bisa langsung dipakai tanpa menjalankan npm install + npm run build.
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
@@ -31,7 +32,11 @@
 /database/*.sqlite-journal
 /database/*.sqlite-wal
 /database/*.sqlite-shm
-/artifacts/
+
+# artifacts/screenshots DILACAK: bukti visual untuk laporan QA.
+# Isinya hanya tangkapan layar data demo, bukan data pasien nyata.
+/artifacts/*
+!/artifacts/screenshots/
 
 /vendor
 _ide_helper.php
