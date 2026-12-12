@@ -13,6 +13,14 @@ class MedicalRecordRequest extends FormRequest
 
     public function rules(): array
     {
+        $visit = $this->route('visit');
+        $existingDate = $visit?->medicalRecord?->follow_up_date?->format('Y-m-d');
+        $followUpRules = ['nullable', 'date'];
+
+        if (! $existingDate || $this->input('follow_up_date') !== $existingDate) {
+            $followUpRules[] = 'after_or_equal:today';
+        }
+
         return [
             'subjective' => ['nullable', 'string', 'max:5000'],
             'objective' => ['nullable', 'string', 'max:5000'],
@@ -23,7 +31,7 @@ class MedicalRecordRequest extends FormRequest
             'physical_exam' => ['nullable', 'string', 'max:5000'],
             'disease_history' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'follow_up_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'follow_up_date' => $followUpRules,
             'status' => ['required', 'in:draft,final'],
             'reason' => ['nullable', 'string', 'min:5', 'max:500'],
         ];

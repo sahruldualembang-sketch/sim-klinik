@@ -64,6 +64,10 @@ class PrescriptionController extends Controller
             ? Visit::query()->with('patient')->find($request->query('visit_id'))
             : null;
 
+        if ($selectedVisit) {
+            $this->ensureDoctorOwns($selectedVisit);
+        }
+
         return view('prescriptions.create', compact('visits', 'selectedVisit'));
     }
 
@@ -136,25 +140,31 @@ class PrescriptionController extends Controller
 
     public function updateStatus(Request $request, Prescription $prescription)
     {
-        $this->authorize('dispense', $prescription);
+        $user = $request->user();
+        abort_unless($user->can('prescriptions.dispense') || $user->can('prescriptions.create'), 403);
+        $this->ensureDoctorOwns($prescription);
+
+        $allowedStatuses = $user->can('prescriptions.dispense')
+            ? ['menunggu', 'diproses', 'siap', 'diserahkan', 'batal']
+            : ['diserahkan', 'batal'];
 
         $data = $request->validate([
-            'status' => ['required', Rule::in(['menunggu', 'diproses', 'siap', 'diserahkan', 'batal'])],
+            'status' => ['required', Rule::in($allowedStatuses)],
         ]);
 
-        if ($prescription->status === 'diserahkan') {
-            return back()->with('error', 'Resep yang sudah diserahkan tidak dapat diubah statusnya.');
+        if (in_array($prescription->status, ['diserahkan', 'batal'], true)) {
+            return back()->with('error', 'Resep yang sudah final tidak dapat diubah statusnya.');
         }
 
         $prescription->update([
             'status' => $data['status'],
-            'dispensed_by' => $data['status'] === 'diserahkan' ? $request->user()->id : null,
+            'dispensed_by' => $data['status'] === 'diserahkan' ? $user->id : null,
             'dispensed_at' => $data['status'] === 'diserahkan' ? now() : null,
         ]);
 
         activity('resep')
             ->performedOn($prescription)
-            ->causedBy($request->user())
+            ->causedBy($user)
             ->withProperties(['status' => $data['status']])
             ->log('Memperbarui status resep');
 
@@ -171,13 +181,16 @@ class PrescriptionController extends Controller
         // QR verifikasi resep (N-9): URL bertanda tangan menuju halaman
         // verifikasi publik; dicetak sebagai QR di PDF.
         $verifyUrl = URL::signedRoute('prescriptions.verify', ['prescription' => $prescription]);
-        $qrCode = base64_encode((string) QrCode::format('png')->size(120)->generate($verifyUrl));
+        $qrFormat = extension_loaded('imagick') ? 'png' : 'svg';
+        $qrMime = $qrFormat === 'png' ? 'image/png' : 'image/svg+xml';
+        $qrCode = base64_encode((string) QrCode::format($qrFormat)->size(120)->generate($verifyUrl));
 
         $pdf = Pdf::loadView('prescriptions.pdf', [
             'prescription' => $prescription,
             'clinic' => setting(),
             'verifyUrl' => $verifyUrl,
             'qrCode' => $qrCode,
+            'qrMime' => $qrMime,
         ])->setPaper('a5');
 
         return $pdf->download("resep-{$prescription->no_resep}.pdf");

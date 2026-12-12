@@ -3,7 +3,9 @@
 
     <x-page-header title="Kasir & Pembayaran" :subtitle="'Rekap transaksi · '.$date->locale('id')->translatedFormat('l, j F Y')">
         <x-slot name="actions">
-            <a href="{{ route('reports.index', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn-secondary"><x-icon name="chart" class="h-4 w-4" /> Laporan</a>
+            @can('reports.view')
+                <a href="{{ route('reports.index', ['from' => $date->toDateString(), 'to' => $date->toDateString()]) }}" class="btn-secondary"><x-icon name="chart" class="h-4 w-4" /> Laporan</a>
+            @endcan
         </x-slot>
     </x-page-header>
 

@@ -57,14 +57,14 @@
             <div class="table-wrap">
                 <table class="table">
                     <thead><tr><th>Waktu</th><th>Pengguna</th><th>Modul</th><th>Deskripsi</th><th>Objek</th><th>IP</th><th class="text-right">Detail</th></tr></thead>
-                    <tbody>
-                        @foreach ($activities as $activity)
-                            @php
-                                $changes = $activity->attribute_changes?->toArray() ?? [];
-                                $properties = $activity->properties?->toArray() ?? [];
-                                $hasChanges = ! empty($changes['attributes'] ?? []);
-                            @endphp
-                            <tr x-data="{ open: false }">
+                    @foreach ($activities as $activity)
+                        @php
+                            $changes = $activity->attribute_changes?->toArray() ?? [];
+                            $properties = $activity->properties?->toArray() ?? [];
+                            $hasChanges = ! empty($changes['attributes'] ?? []);
+                        @endphp
+                        <tbody x-data="{ open: false }">
+                            <tr>
                                 <td>
                                     <p class="text-[10.5px] font-bold">{{ $activity->created_at?->format('d/m/Y') }}</p>
                                     <p class="text-[9.5px] font-medium text-faint">{{ $activity->created_at?->format('H:i:s') }}</p>
@@ -101,10 +101,15 @@
                                                 <thead class="bg-[#fafbfe]"><tr><th class="px-3 py-2 text-[8.5px] font-bold uppercase tracking-wider text-faint">Field</th><th class="px-3 py-2 text-[8.5px] font-bold uppercase tracking-wider text-faint">Nilai lama</th><th class="px-3 py-2 text-[8.5px] font-bold uppercase tracking-wider text-faint">Nilai baru</th></tr></thead>
                                                 <tbody>
                                                     @foreach (($changes['attributes'] ?? []) as $field => $newValue)
+                                                        @php
+                                                            $oldValue = $changes['old'][$field] ?? '—';
+                                                            $oldDisplay = is_array($oldValue) ? json_encode($oldValue, JSON_UNESCAPED_UNICODE) : (string) $oldValue;
+                                                            $newDisplay = is_array($newValue) ? json_encode($newValue, JSON_UNESCAPED_UNICODE) : (string) $newValue;
+                                                        @endphp
                                                         <tr class="border-t border-line">
                                                             <td class="px-3 py-1.5 text-[9.5px] font-bold">{{ $field }}</td>
-                                                            <td class="max-w-[260px] break-words px-3 py-1.5 text-[9.5px] text-red-500">{{ \Illuminate\Support\Str::limit((string) ($changes['old'][$field] ?? '—'), 120) }}</td>
-                                                            <td class="max-w-[260px] break-words px-3 py-1.5 text-[9.5px] font-semibold text-emerald-700">{{ \Illuminate\Support\Str::limit(is_array($newValue) ? json_encode($newValue) : (string) $newValue, 120) }}</td>
+                                                            <td class="max-w-[260px] break-words px-3 py-1.5 text-[9.5px] text-red-500">{{ \Illuminate\Support\Str::limit($oldDisplay, 120) }}</td>
+                                                            <td class="max-w-[260px] break-words px-3 py-1.5 text-[9.5px] font-semibold text-emerald-700">{{ \Illuminate\Support\Str::limit($newDisplay, 120) }}</td>
                                                         </tr>
                                                     @endforeach
                                                 </tbody>
@@ -113,8 +118,8 @@
                                     </td>
                                 </tr>
                             @endif
-                        @endforeach
-                    </tbody>
+                        </tbody>
+                    @endforeach
                 </table>
             </div>
             <div class="border-t border-line px-4 py-3">{{ $activities->links() }}</div>

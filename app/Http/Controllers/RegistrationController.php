@@ -86,7 +86,11 @@ class RegistrationController extends Controller
 
         $data = $request->validated();
         $polyclinic = Polyclinic::query()->where('is_active', true)->findOrFail($data['polyclinic_id']);
-        $doctor = Doctor::query()->where('is_active', true)->with('user')->findOrFail($data['doctor_id']);
+        $doctor = Doctor::query()
+            ->where('is_active', true)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->with('user')
+            ->findOrFail($data['doctor_id']);
 
         if ((int) $doctor->polyclinic_id !== (int) $polyclinic->id) {
             return back()->withInput()->withErrors(['doctor_id' => 'Dokter yang dipilih tidak bertugas di poli tersebut.']);
@@ -126,7 +130,7 @@ class RegistrationController extends Controller
                 ]);
             }
 
-            if ($queue->remainingQuota($doctor->id, today()) !== null && $queue->remainingQuota($doctor->id, today()) <= 0) {
+            if (($queue->remainingQuota($doctor->id, today()) ?? 0) <= 0) {
                 throw ValidationException::withMessages(['doctor_id' => 'Kuota dokter baru saja terisi penuh.']);
             }
 

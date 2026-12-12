@@ -18,8 +18,7 @@ return [
             ['label' => 'Jadwal Kontrol', 'route' => 'control.index', 'icon' => 'calendar-check', 'permission' => 'medical-records.view', 'match' => 'control.index'],
             ['label' => 'Pemeriksaan & Tindakan', 'route' => 'procedures.index', 'icon' => 'stethoscope', 'permission' => 'procedures.view', 'match' => 'procedures.*'],
             ['label' => 'Resep', 'route' => 'prescriptions.index', 'icon' => 'pill', 'permission' => 'prescriptions.view', 'match' => 'prescriptions.*'],
-            ['label' => 'Laboratorium', 'route' => 'supporting.index', 'icon' => 'flask', 'permission' => 'supporting.view', 'match' => 'supporting.*', 'params' => ['type' => 'lab'], 'type' => 'lab'],
-            ['label' => 'Radiologi', 'route' => 'supporting.index', 'icon' => 'scan', 'permission' => 'supporting.view', 'match' => 'supporting.*', 'params' => ['type' => 'radiologi'], 'type' => 'radiologi'],
+            ['label' => 'Penunjang', 'route' => 'supporting.index', 'icon' => 'flask', 'permission' => 'supporting.view', 'match' => 'supporting.*'],
         ],
     ],
     [
@@ -32,8 +31,8 @@ return [
     [
         'label' => 'Sistem',
         'items' => [
-            ['label' => 'Integrasi', 'route' => 'integrations.index', 'icon' => 'plug', 'permission' => 'integrations.view', 'match' => 'integrations.*'],
-            ['label' => 'Pengguna & Hak Akses', 'route' => 'users.index', 'icon' => 'shield', 'permission' => 'users.view', 'match' => 'users.*'],
+            // Menu Integrasi disembunyikan sementara (belum ada bridging vendor nyata); route & controller tetap tersedia.
+            ['label' => 'Pengguna & Hak Akses', 'route' => 'users.index', 'icon' => 'shield', 'permission' => 'users.view', 'match' => ['users.*', 'roles.*']],
             ['label' => 'Audit Aktivitas', 'route' => 'audit.index', 'icon' => 'activity', 'permission' => 'audit.view', 'match' => 'audit.*'],
             ['label' => 'Pengaturan', 'route' => 'settings.edit', 'icon' => 'settings', 'permission' => 'settings.view', 'match' => 'settings.*'],
         ],

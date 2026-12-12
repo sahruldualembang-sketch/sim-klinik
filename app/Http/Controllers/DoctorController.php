@@ -30,6 +30,12 @@ class DoctorController extends Controller
             ]);
         }
 
+        if (! $user->is_active) {
+            return back()->withInput()->withErrors([
+                'user_id' => 'Akun dokter yang dipilih tidak aktif.',
+            ]);
+        }
+
         $doctor = Doctor::query()->create([
             'user_id' => $user->id,
             'polyclinic_id' => $data['polyclinic_id'] ?? null,

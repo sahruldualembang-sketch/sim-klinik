@@ -20,9 +20,9 @@
 
     <form method="POST" action="{{ route('registrations.store') }}"
           x-data="{
-              mode: '{{ old('mode', 'existing') }}',
-              polyclinic: '{{ old('polyclinic_id') }}',
-              doctor: '{{ old('doctor_id') }}',
+              mode: @js((string) old('mode', 'existing')),
+              polyclinic: @js((string) old('polyclinic_id', '')),
+              doctor: @js((string) old('doctor_id', '')),
               doctors: @js($doctorData),
               polys: @js($polyMap),
               get filteredDoctors() { return this.doctors.filter(d => !this.polyclinic || String(d.polyclinic_id) === String(this.polyclinic)); },

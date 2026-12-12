@@ -7,7 +7,11 @@
         </x-slot>
     </x-page-header>
 
-    <div class="card p-1.5" x-data="{ tab: '{{ request('tab', 'profil') }}', editPoly: null, editService: null, editDoctor: null }">
+    @php
+        $rawTab = (string) request('tab', 'profil');
+        $activeTab = in_array($rawTab, ['profil', 'poli', 'layanan', 'dokter'], true) ? $rawTab : 'profil';
+    @endphp
+    <div class="card p-1.5" x-data="{ tab: @js($activeTab), editPoly: null, editService: null, editDoctor: null }">
         <div class="flex flex-wrap gap-1 rounded-xl bg-[#f4f5fa] p-1">
             @foreach (['profil' => 'Profil Klinik', 'poli' => 'Poli', 'layanan' => 'Layanan & Tarif', 'dokter' => 'Dokter'] as $key => $label)
                 <button type="button" @click="tab = '{{ $key }}'"
@@ -149,18 +153,20 @@
                             </div>
                         @endif
 
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <button type="submit" form="announce-toggle-form" class="btn-secondary btn-sm">
-                                <x-icon name="{{ ($settings->announce_sound_enabled ?? true) ? 'x' : 'bell' }}" class="h-3.5 w-3.5" />
-                                {{ ($settings->announce_sound_enabled ?? true) ? 'Matikan Suara' : 'Nyalakan Suara' }}
-                            </button>
-                            <button type="submit" form="announce-test-form" class="btn-secondary btn-sm">
-                                <x-icon name="bell" class="h-3.5 w-3.5" /> Uji Suara
-                            </button>
-                            <span class="text-[10px] font-medium text-faint">
-                                Uji suara langsung berbunyi saat tombol ditekan{{ ($settings->announce_sound_enabled ?? true) ? '.' : ', walau suara sedang nonaktif.' }}
-                            </span>
-                        </div>
+                        @can('settings.manage')
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <button type="submit" form="announce-toggle-form" class="btn-secondary btn-sm">
+                                    <x-icon name="{{ ($settings->announce_sound_enabled ?? true) ? 'x' : 'bell' }}" class="h-3.5 w-3.5" />
+                                    {{ ($settings->announce_sound_enabled ?? true) ? 'Matikan Suara' : 'Nyalakan Suara' }}
+                                </button>
+                                <button type="submit" form="announce-test-form" class="btn-secondary btn-sm">
+                                    <x-icon name="bell" class="h-3.5 w-3.5" /> Uji Suara
+                                </button>
+                                <span class="text-[10px] font-medium text-faint">
+                                    Uji suara langsung berbunyi saat tombol ditekan{{ ($settings->announce_sound_enabled ?? true) ? '.' : ', walau suara sedang nonaktif.' }}
+                                </span>
+                            </div>
+                        @endcan
 
                         @if ($settings->announce_test_sent_at)
                             <p class="mt-2 text-[9.5px] font-medium text-faint">
@@ -181,9 +187,11 @@
                         </div>
                     </div>
 
-                    <div class="flex justify-end">
-                        <button class="btn-primary"><x-icon name="check" class="h-4 w-4" /> Simpan Pengaturan</button>
-                    </div>
+                    @can('settings.manage')
+                        <div class="flex justify-end">
+                            <button class="btn-primary"><x-icon name="check" class="h-4 w-4" /> Simpan Pengaturan</button>
+                        </div>
+                    @endcan
                 </div>
 
                 <aside class="space-y-4">
@@ -230,34 +238,38 @@
                                 </div>
                                 <p class="mt-2 text-[10px] font-medium leading-relaxed text-muted">{{ $poly->description ?: 'Tanpa deskripsi.' }}</p>
                                 <div class="mt-2 flex justify-end gap-1">
-                                    <button type="button" class="btn-secondary btn-sm"
-                                            @click="editPoly = @js(['id' => $poly->id, 'code' => $poly->code, 'name' => $poly->name, 'description' => $poly->description, 'color' => $poly->color, 'sort_order' => $poly->sort_order, 'is_active' => $poly->is_active])">
-                                        <x-icon name="edit" class="h-3 w-3" /> Edit
-                                    </button>
-                                    <form method="POST" action="{{ route('settings.polyclinics.destroy', $poly) }}" onsubmit="return confirm('Hapus poli ini?')">
-                                        @csrf @method('DELETE')
-                                        <button class="btn-ghost btn-sm text-red-500"><x-icon name="trash" class="h-3 w-3" /></button>
-                                    </form>
+                                    @can('settings.manage')
+                                        <button type="button" class="btn-secondary btn-sm"
+                                                @click="editPoly = @js(['id' => $poly->id, 'code' => $poly->code, 'name' => $poly->name, 'description' => $poly->description, 'color' => $poly->color, 'sort_order' => $poly->sort_order, 'is_active' => $poly->is_active])">
+                                            <x-icon name="edit" class="h-3 w-3" /> Edit
+                                        </button>
+                                        <form method="POST" action="{{ route('settings.polyclinics.destroy', $poly) }}" onsubmit="return confirm('Hapus poli ini?')">
+                                            @csrf @method('DELETE')
+                                            <button class="btn-ghost btn-sm text-red-500"><x-icon name="trash" class="h-3 w-3" /></button>
+                                        </form>
+                                    @endcan
                                 </div>
                             </div>
                         @endforeach
                     </div>
                 </div>
 
-                <div class="card card-pad">
-                    <h2 class="text-[13px] font-extrabold text-ink">Tambah poli</h2>
-                    <form method="POST" action="{{ route('settings.polyclinics.store') }}" class="mt-3 space-y-2.5">
-                        @csrf
-                        <div><label class="label">Kode</label><input name="code" class="input" placeholder="UMU" required maxlength="10"></div>
-                        <div><label class="label">Nama poli</label><input name="name" class="input" placeholder="Poli Umum" required></div>
-                        <div><label class="label">Deskripsi</label><textarea name="description" rows="2" class="input"></textarea></div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label class="label">Warna</label><input type="color" name="color" value="#4f46e5" class="input h-[42px] py-1"></div>
-                            <div><label class="label">Urutan</label><input type="number" name="sort_order" value="0" min="0" max="99" class="input"></div>
-                        </div>
-                        <button class="btn-primary w-full">Tambah Poli</button>
-                    </form>
-                </div>
+                @can('settings.manage')
+                    <div class="card card-pad">
+                        <h2 class="text-[13px] font-extrabold text-ink">Tambah poli</h2>
+                        <form method="POST" action="{{ route('settings.polyclinics.store') }}" class="mt-3 space-y-2.5">
+                            @csrf
+                            <div><label class="label">Kode</label><input name="code" class="input" placeholder="UMU" required maxlength="10"></div>
+                            <div><label class="label">Nama poli</label><input name="name" class="input" placeholder="Poli Umum" required></div>
+                            <div><label class="label">Deskripsi</label><textarea name="description" rows="2" class="input"></textarea></div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="label">Warna</label><input type="color" name="color" value="#4f46e5" class="input h-[42px] py-1"></div>
+                                <div><label class="label">Urutan</label><input type="number" name="sort_order" value="0" min="0" max="99" class="input"></div>
+                            </div>
+                            <button class="btn-primary w-full">Tambah Poli</button>
+                        </form>
+                    </div>
+                @endcan
             </div>
 
             <!-- Poly edit modal -->
@@ -298,9 +310,11 @@
                         <h2 class="text-[13.5px] font-extrabold text-ink">Layanan & tarif</h2>
                         <p class="text-[10.5px] font-medium text-faint">Tarif dipakai pada tindakan dan tagihan.</p>
                     </div>
-                    <button type="button" class="btn-primary" @click="editService = { id: null, code: '', name: '', category: 'tindakan', price: 0, unit: 'kali', description: '', is_active: true }">
-                        <x-icon name="plus" class="h-4 w-4" /> Tambah Layanan
-                    </button>
+                    @can('settings.manage')
+                        <button type="button" class="btn-primary" @click="editService = { id: null, code: '', name: '', category: 'tindakan', price: 0, unit: 'kali', description: '', is_active: true }">
+                            <x-icon name="plus" class="h-4 w-4" /> Tambah Layanan
+                        </button>
+                    @endcan
                 </div>
 
                 <div class="table-wrap">
@@ -319,14 +333,16 @@
                                     <td>@if ($service->is_active)<x-badge status="aktif" label="Aktif" />@else<x-badge status="nonaktif" label="Nonaktif" />@endif</td>
                                     <td class="text-right">
                                         <div class="flex justify-end gap-1">
-                                            <button type="button" class="btn-secondary btn-sm"
-                                                    @click="editService = @js(['id' => $service->id, 'code' => $service->code, 'name' => $service->name, 'category' => $service->category, 'price' => (float) $service->price, 'unit' => $service->unit, 'description' => $service->description, 'is_active' => $service->is_active])">
-                                                <x-icon name="edit" class="h-3 w-3" /> Edit
-                                            </button>
-                                            <form method="POST" action="{{ route('settings.services.destroy', $service) }}" onsubmit="return confirm('Hapus layanan ini?')">
-                                                @csrf @method('DELETE')
-                                                <button class="btn-ghost btn-sm text-red-500"><x-icon name="trash" class="h-3 w-3" /></button>
-                                            </form>
+                                            @can('settings.manage')
+                                                <button type="button" class="btn-secondary btn-sm"
+                                                        @click="editService = @js(['id' => $service->id, 'code' => $service->code, 'name' => $service->name, 'category' => $service->category, 'price' => (float) $service->price, 'unit' => $service->unit, 'description' => $service->description, 'is_active' => $service->is_active])">
+                                                    <x-icon name="edit" class="h-3 w-3" /> Edit
+                                                </button>
+                                                <form method="POST" action="{{ route('settings.services.destroy', $service) }}" onsubmit="return confirm('Hapus layanan ini?')">
+                                                    @csrf @method('DELETE')
+                                                    <button class="btn-ghost btn-sm text-red-500"><x-icon name="trash" class="h-3 w-3" /></button>
+                                                </form>
+                                            @endcan
                                         </div>
                                     </td>
                                 </tr>
@@ -411,15 +427,17 @@
                                             <td>@if ($doctor->is_active)<x-badge status="aktif" label="Aktif" />@else<x-badge status="nonaktif" label="Nonaktif" />@endif</td>
                                             <td class="text-right">
                                                 <div class="flex justify-end gap-1">
-                                                    <button type="button" class="btn-secondary btn-sm"
-                                                            @click="editDoctor = @js(['id' => $doctor->id, 'name' => $doctor->user?->name, 'polyclinic_id' => $doctor->polyclinic_id, 'specialization' => $doctor->specialization, 'sip_number' => $doctor->sip_number, 'str_number' => $doctor->str_number, 'is_active' => $doctor->is_active])">
-                                                        <x-icon name="edit" class="h-3 w-3" /> Edit
-                                                    </button>
-                                                    <form method="POST" action="{{ route('settings.doctors.destroy', $doctor) }}" onsubmit="return confirm('Hapus profil dokter ini? Riwayat kunjungan tetap tersimpan.')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button class="btn-ghost btn-sm text-red-500" title="Hapus profil dokter"><x-icon name="trash" class="h-3 w-3" /></button>
-                                                    </form>
+                                                    @can('settings.manage')
+                                                        <button type="button" class="btn-secondary btn-sm"
+                                                                @click="editDoctor = @js(['id' => $doctor->id, 'name' => $doctor->user?->name, 'polyclinic_id' => $doctor->polyclinic_id, 'specialization' => $doctor->specialization, 'sip_number' => $doctor->sip_number, 'str_number' => $doctor->str_number, 'is_active' => $doctor->is_active])">
+                                                            <x-icon name="edit" class="h-3 w-3" /> Edit
+                                                        </button>
+                                                        <form method="POST" action="{{ route('settings.doctors.destroy', $doctor) }}" onsubmit="return confirm('Hapus profil dokter ini? Riwayat kunjungan tetap tersimpan.')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button class="btn-ghost btn-sm text-red-500" title="Hapus profil dokter"><x-icon name="trash" class="h-3 w-3" /></button>
+                                                        </form>
+                                                    @endcan
                                                 </div>
                                             </td>
                                         </tr>
@@ -437,9 +455,12 @@
                         <div class="mt-3 rounded-xl border border-dashed border-line bg-[#fafbfe] p-3 text-[10.5px] font-medium text-muted">
                             Semua akun dokter sudah memiliki profil. Buat akun baru dengan peran Dokter terlebih dahulu.
                         </div>
-                        <a href="{{ route('users.create') }}" class="btn-secondary mt-3 w-full">Buat Akun Dokter</a>
+                        @can('users.manage')
+                            <a href="{{ route('users.create') }}" class="btn-secondary mt-3 w-full">Buat Akun Dokter</a>
+                        @endcan
                     @else
-                        <form method="POST" action="{{ route('settings.doctors.store') }}" class="mt-3 space-y-2.5">
+                        @can('settings.manage')
+                            <form method="POST" action="{{ route('settings.doctors.store') }}" class="mt-3 space-y-2.5">
                             @csrf
                             <div>
                                 <label class="label">Akun dokter</label>
@@ -470,7 +491,8 @@
                                 <input type="checkbox" name="is_active" value="1" checked class="rounded border-line text-primary-600"> Dokter aktif
                             </label>
                             <button class="btn-primary w-full">Tambah Profil Dokter</button>
-                        </form>
+                            </form>
+                        @endcan
                     @endif
                 </div>
             </div>

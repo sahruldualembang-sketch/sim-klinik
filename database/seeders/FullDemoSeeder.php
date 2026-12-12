@@ -528,13 +528,13 @@ class FullDemoSeeder extends Seeder
         }
 
         $samples = [
-            ['lab', 'outbound', '/orders', 'POST', 201, 'sukses', null],
-            ['lab', 'inbound', '/results', 'POST', 200, 'sukses', null],
-            ['lab', 'outbound', '/orders', 'POST', 500, 'gagal', 'Koneksi ke laboratorium mitra timeout setelah 30 detik.'],
-            ['radiologi', 'outbound', '/examinations', 'POST', 201, 'sukses', null],
-            ['apotek', 'outbound', '/prescriptions', 'POST', 200, 'sukses', null],
-            ['payment', 'inbound', '/webhook', 'POST', 401, 'gagal', 'Signature webhook tidak valid.'],
-            ['asuransi', 'outbound', '/eligibility', 'GET', 200, 'sukses', null],
+            ['lab', 'outbound', '/orders', 'POST', 201, 'success', null],
+            ['lab', 'inbound', '/results', 'POST', 200, 'success', null],
+            ['lab', 'outbound', '/orders', 'POST', 500, 'failed', 'Koneksi ke laboratorium mitra timeout setelah 30 detik.'],
+            ['radiologi', 'outbound', '/examinations', 'POST', 201, 'success', null],
+            ['apotek', 'outbound', '/prescriptions', 'POST', 200, 'success', null],
+            ['payment', 'inbound', '/webhook', 'POST', 401, 'failed', 'Signature webhook tidak valid.'],
+            ['asuransi', 'outbound', '/eligibility', 'GET', 200, 'success', null],
         ];
 
         $created = 0;

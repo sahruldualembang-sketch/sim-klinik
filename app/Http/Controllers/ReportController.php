@@ -263,6 +263,7 @@ class ReportController extends Controller
         }
 
         return [
+            'clinic' => setting(),
             'from' => $from,
             'to' => $to,
             'type' => $type,

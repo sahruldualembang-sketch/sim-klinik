@@ -75,7 +75,7 @@
                                     @can('users.manage')
                                         <a href="{{ route('users.edit', $user) }}" class="btn-secondary btn-sm">Edit</a>
                                         @if ($user->id !== auth()->id() && $user->is_active)
-                                            <form method="POST" action="{{ route('users.destroy', $user) }}" onsubmit="return confirm('Nonaktifkan akun {{ $user->name }}?')">
+                                            <form method="POST" action="{{ route('users.destroy', $user) }}" data-confirm-name="{{ $user->name }}" onsubmit="return confirm('Nonaktifkan akun ' + this.dataset.confirmName + '?')">
                                                 @csrf @method('DELETE')
                                                 <button class="btn-ghost btn-sm text-red-500" title="Nonaktifkan"><x-icon name="lock" class="h-3.5 w-3.5" /></button>
                                             </form>

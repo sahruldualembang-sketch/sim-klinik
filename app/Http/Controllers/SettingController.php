@@ -169,12 +169,16 @@ class SettingController extends Controller
             'code' => ['required', 'string', 'max:10', 'alpha_num', 'unique:polyclinics,code'],
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],
-            'color' => ['nullable', 'string', 'max:20'],
+            'color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sort_order' => ['nullable', 'integer', 'between:0,99'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        Polyclinic::query()->create($data + ['is_active' => true, 'color' => $data['color'] ?? '#4f46e5']);
+        Polyclinic::query()->create(array_merge($data, [
+            'is_active' => true,
+            'color' => ! empty($data['color']) ? $data['color'] : '#4f46e5',
+            'sort_order' => $data['sort_order'] ?? 0,
+        ]));
 
         return back()->with('success', 'Poli baru berhasil ditambahkan.');
     }
@@ -187,12 +191,16 @@ class SettingController extends Controller
             'code' => ['required', 'string', 'max:10', 'alpha_num', Rule::unique('polyclinics', 'code')->ignore($polyclinic->id)],
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],
-            'color' => ['nullable', 'string', 'max:20'],
+            'color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sort_order' => ['nullable', 'integer', 'between:0,99'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $polyclinic->update($data + ['is_active' => $request->boolean('is_active')]);
+        $polyclinic->update(array_merge($data, [
+            'is_active' => $request->boolean('is_active'),
+            'color' => ! empty($data['color']) ? $data['color'] : ($polyclinic->color ?: '#4f46e5'),
+            'sort_order' => $data['sort_order'] ?? $polyclinic->sort_order ?? 0,
+        ]));
 
         return back()->with('success', 'Data poli berhasil diperbarui.');
     }
@@ -224,7 +232,10 @@ class SettingController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        Service::query()->create($data + ['is_active' => true, 'unit' => $data['unit'] ?? 'kali']);
+        Service::query()->create(array_merge($data, [
+            'is_active' => true,
+            'unit' => ! empty($data['unit']) ? $data['unit'] : 'tindakan',
+        ]));
 
         return back()->with('success', 'Layanan baru berhasil ditambahkan.');
     }
@@ -243,7 +254,10 @@ class SettingController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $service->update($data + ['is_active' => $request->boolean('is_active')]);
+        $service->update(array_merge($data, [
+            'is_active' => $request->boolean('is_active'),
+            'unit' => ! empty($data['unit']) ? $data['unit'] : ($service->unit ?: 'tindakan'),
+        ]));
 
         return back()->with('success', 'Layanan berhasil diperbarui.');
     }

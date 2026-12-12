@@ -75,7 +75,11 @@
                                     <p class="text-[9.5px] font-medium text-faint">{{ $record->follow_up_date?->locale('id')->translatedFormat('l') }}</p>
                                 </td>
                                 <td>
-                                    <a href="{{ route('patients.show', $record->visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $record->visit->patient?->name }}</a>
+                                    @can('patients.view')
+                                        <a href="{{ route('patients.show', $record->visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $record->visit->patient?->name }}</a>
+                                    @else
+                                        <span class="text-[11.5px] font-bold text-ink">{{ $record->visit->patient?->name }}</span>
+                                    @endcan
                                     <p class="text-[9.5px] font-semibold text-faint">{{ $record->visit->patient?->no_rm }} · {{ $record->visit->patient?->age }} thn</p>
                                 </td>
                                 <td>

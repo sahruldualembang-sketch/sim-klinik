@@ -57,6 +57,7 @@ class QueueService
         return ((int) Visit::query()
             ->whereDate('visit_date', $date->toDateString())
             ->where('polyclinic_id', $polyclinicId)
+            ->lockForUpdate()
             ->max('queue_number')) + 1;
     }
 
@@ -66,6 +67,7 @@ class QueueService
             ->where('doctor_id', $doctorId)
             ->whereDate('visit_date', $date->toDateString())
             ->where('status', '!=', Visit::STATUS_BATAL)
+            ->lockForUpdate()
             ->count();
     }
 

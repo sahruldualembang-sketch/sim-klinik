@@ -3,9 +3,11 @@
 
     <x-page-header title="Data Pasien" subtitle="Kelola identitas, kontak, dan riwayat kunjungan pasien klinik.">
         <x-slot name="actions">
-            <a href="{{ route('registrations.index') }}" class="btn-secondary">
-                <x-icon name="queue" class="h-4 w-4" /> Antrean hari ini
-            </a>
+            @can('registrations.view')
+                <a href="{{ route('registrations.index') }}" class="btn-secondary">
+                    <x-icon name="queue" class="h-4 w-4" /> Antrean hari ini
+                </a>
+            @endcan
             @can('patients.create')
                 <a href="{{ route('patients.create') }}" class="btn-primary">
                     <x-icon name="user-plus" class="h-4 w-4" /> Tambah Pasien

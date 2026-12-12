@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::post('auth/token', AuthTokenController::class)->middleware('throttle:5,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('user', fn (Request $request) => $request->user());
 
         Route::get('patients', [PatientApiController::class, 'index'])->middleware('abilities:patients:read');

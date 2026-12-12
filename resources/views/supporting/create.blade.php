@@ -1,7 +1,10 @@
 <x-app-layout>
     <x-slot name="title">Permintaan Penunjang</x-slot>
 
-    @php $selectedType = old('type', request('type', 'lab')); @endphp
+    @php
+        $rawType = old('type', request('type', 'lab'));
+        $selectedType = in_array($rawType, ['lab', 'radiologi'], true) ? $rawType : 'lab';
+    @endphp
 
     <x-page-header title="Permintaan Penunjang" subtitle="Buat permintaan laboratorium atau radiologi untuk pasien.">
         <x-slot name="actions">
@@ -10,7 +13,7 @@
     </x-page-header>
 
     <form method="POST" action="{{ route('supporting.store') }}" class="grid grid-cols-1 gap-4 xl:grid-cols-3"
-          x-data="{ type: '{{ $selectedType }}' }">
+          x-data="{ type: @js($selectedType) }">
         @csrf
 
         <div class="space-y-4 xl:col-span-2">

@@ -9,6 +9,7 @@
         body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #14172b; background: #f4f5fa; margin: 0; padding: 24px 16px; }
         .card { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #e6e8f0; border-radius: 16px; padding: 28px; }
         .badge { display: inline-block; background: #e7f7ee; color: #15803d; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px; }
+        .badge-danger { background: #fee2e2; color: #b91c1c; }
         h1 { font-size: 20px; margin: 14px 0 4px; }
         .sub { color: #6b7088; font-size: 13px; margin: 0 0 18px; }
         table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -20,7 +21,11 @@
 </head>
 <body>
     <div class="card">
-        <span class="badge">✓ Resep terverifikasi asli</span>
+        @if ($prescription->status === 'batal')
+            <span class="badge badge-danger">✕ Resep dibatalkan</span>
+        @else
+            <span class="badge">✓ Resep terverifikasi asli</span>
+        @endif
         <h1>Resep {{ $prescription->no_resep }}</h1>
         <p class="sub">Resep ini diterbitkan oleh {{ setting('name', 'Klinik Sehat Nusantara') }}. URL bertanda tangan ini membuktikan keaslian resep.</p>
 

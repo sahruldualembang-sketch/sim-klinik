@@ -93,16 +93,27 @@ class ScheduleController extends Controller
             'reason' => ['nullable', 'string', 'max:200'],
         ]);
 
-        DoctorScheduleOverride::query()->updateOrCreate(
-            ['doctor_id' => $data['doctor_id'], 'date' => $data['date']],
-            [
-                'is_available' => $request->boolean('is_available'),
-                'start_time' => $data['start_time'] ?? null,
-                'end_time' => $data['end_time'] ?? null,
-                'quota' => $data['quota'] ?? null,
-                'reason' => $data['reason'] ?? null,
-            ]
-        );
+        $override = DoctorScheduleOverride::query()
+            ->where('doctor_id', $data['doctor_id'])
+            ->whereDate('date', $data['date'])
+            ->first();
+
+        $attributes = [
+            'is_available' => $request->boolean('is_available'),
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'quota' => $data['quota'] ?? null,
+            'reason' => $data['reason'] ?? null,
+        ];
+
+        if ($override) {
+            $override->update($attributes);
+        } else {
+            DoctorScheduleOverride::query()->create($attributes + [
+                'doctor_id' => $data['doctor_id'],
+                'date' => $data['date'],
+            ]);
+        }
 
         return back()->with('success', 'Penyesuaian jadwal berhasil disimpan.');
     }

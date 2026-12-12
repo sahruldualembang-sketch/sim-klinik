@@ -1,5 +1,4 @@
 @php
-    use App\Models\Prescription;
     use App\Models\SupportingRequest;
     use App\Models\Visit;
 
@@ -16,12 +15,15 @@
         default => 'Pengguna',
     };
 
-    $activeQueue = Visit::query()->whereDate('visit_date', today())
-        ->whereIn('status', ['menunggu', 'dipanggil', 'diperiksa_perawat', 'diperiksa_dokter', 'menunggu_pembayaran'])
-        ->count();
-    $pendingPrescriptions = Prescription::query()->where('status', 'menunggu')->count();
-    $pendingSupporting = SupportingRequest::query()->where('status', 'menunggu')->count();
-    $notificationCount = $activeQueue + $pendingPrescriptions + $pendingSupporting;
+    $activeQueue = $user?->can('queues.view')
+        ? Visit::query()->whereDate('visit_date', today())
+            ->whereIn('status', ['menunggu', 'dipanggil', 'diperiksa_perawat', 'diperiksa_dokter', 'menunggu_pembayaran'])
+            ->count()
+        : 0;
+    $pendingSupporting = $user?->can('supporting.view')
+        ? SupportingRequest::query()->where('status', 'menunggu')->count()
+        : 0;
+    $notificationCount = $activeQueue + $pendingSupporting;
 @endphp
 
 <header class="flex items-center gap-3">
@@ -30,14 +32,16 @@
     </button>
 
     <div class="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
-        <form action="{{ route('patients.index') }}" method="GET" class="relative w-full max-w-[330px]" role="search">
-            <span class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-faint">
-                <x-icon name="search" class="h-[17px] w-[17px]" />
-            </span>
-            <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari pasien, No. RM, NIK…"
-                   class="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-[12px] font-medium text-ink placeholder:text-faint focus:border-primary-300 focus:ring-2 focus:ring-primary-100"
-                   aria-label="Cari pasien">
-        </form>
+        @can('patients.view')
+            <form action="{{ route('patients.index') }}" method="GET" class="relative w-full max-w-[330px]" role="search">
+                <span class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-faint">
+                    <x-icon name="search" class="h-[17px] w-[17px]" />
+                </span>
+                <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari pasien, No. RM, NIK…"
+                       class="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-[12px] font-medium text-ink placeholder:text-faint focus:border-primary-300 focus:ring-2 focus:ring-primary-100"
+                       aria-label="Cari pasien">
+            </form>
+        @endcan
 
         <span class="hidden items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2.5 text-[11px] font-bold text-muted xl:flex">
             <x-icon name="calendar" class="h-3.5 w-3.5 text-primary-500" />
@@ -59,21 +63,20 @@
                     <span class="badge bg-primary-50 text-primary-700">{{ $notificationCount }} baru</span>
                 </div>
                 <div class="space-y-0.5">
-                    <a href="{{ route('queues.index') }}" class="menu-item">
-                        <span class="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-500"><x-icon name="queue" class="h-3.5 w-3.5" /></span>
-                        <span class="flex-1">Antrean aktif</span>
-                        <span class="text-[11px] font-extrabold text-ink">{{ $activeQueue }}</span>
-                    </a>
-                    <a href="{{ route('prescriptions.index', ['status' => 'menunggu']) }}" class="menu-item">
-                        <span class="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-500"><x-icon name="pill" class="h-3.5 w-3.5" /></span>
-                        <span class="flex-1">Resep menunggu</span>
-                        <span class="text-[11px] font-extrabold text-ink">{{ $pendingPrescriptions }}</span>
-                    </a>
-                    <a href="{{ route('supporting.index', ['status' => 'menunggu']) }}" class="menu-item">
-                        <span class="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-500"><x-icon name="flask" class="h-3.5 w-3.5" /></span>
-                        <span class="flex-1">Permintaan penunjang</span>
-                        <span class="text-[11px] font-extrabold text-ink">{{ $pendingSupporting }}</span>
-                    </a>
+                    @can('queues.view')
+                        <a href="{{ route('queues.index') }}" class="menu-item">
+                            <span class="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-500"><x-icon name="queue" class="h-3.5 w-3.5" /></span>
+                            <span class="flex-1">Antrean aktif</span>
+                            <span class="text-[11px] font-extrabold text-ink">{{ $activeQueue }}</span>
+                        </a>
+                    @endcan
+                    @can('supporting.view')
+                        <a href="{{ route('supporting.index', ['status' => 'menunggu']) }}" class="menu-item">
+                            <span class="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-500"><x-icon name="flask" class="h-3.5 w-3.5" /></span>
+                            <span class="flex-1">Permintaan penunjang</span>
+                            <span class="text-[11px] font-extrabold text-ink">{{ $pendingSupporting }}</span>
+                        </a>
+                    @endcan
                 </div>
             </div>
         </div>

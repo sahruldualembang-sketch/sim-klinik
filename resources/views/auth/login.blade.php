@@ -25,7 +25,7 @@
         </div>
     @endif
 
-<div x-data="{ email: '{{ old('email', config('app.demo') ? 'admin@klinik.test' : '') }}', password: '{{ config('app.demo') ? 'password' : '' }}' }">
+<div x-data="{ email: @js(old('email', config('app.demo') ? 'admin@klinik.test' : '')), password: @js(config('app.demo') ? 'password' : '') }">
     <form method="POST" action="{{ route('login') }}" x-ref="loginForm" class="mt-6 space-y-4">
         @csrf
 

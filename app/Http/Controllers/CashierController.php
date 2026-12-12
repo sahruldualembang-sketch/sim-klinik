@@ -39,7 +39,9 @@ class CashierController extends Controller
             'revenue' => (float) $dayPayments->sum('amount'),
             'invoices' => $dayInvoices->count(),
             'unpaid' => $dayInvoices->whereIn('status', ['belum_bayar', 'sebagian'])->count(),
-            'unpaid_amount' => (float) $dayInvoices->whereIn('status', ['belum_bayar', 'sebagian'])->sum('grand_total'),
+            'unpaid_amount' => (float) $dayInvoices->whereIn('status', ['belum_bayar', 'sebagian'])->sum(
+                fn (Invoice $invoice) => max(0, (float) $invoice->grand_total - (float) $invoice->paid_amount)
+            ),
             'paid_count' => $dayInvoices->where('status', 'lunas')->count(),
             'average' => $dayInvoices->count() > 0 ? (float) $dayInvoices->avg('grand_total') : 0,
         ];
@@ -66,6 +68,10 @@ class CashierController extends Controller
     public function generate(Visit $visit, InvoiceService $invoices)
     {
         $this->authorize('create', Invoice::class);
+
+        if ($visit->status === Visit::STATUS_BATAL) {
+            return back()->with('error', 'Kunjungan yang dibatalkan tidak dapat dibuatkan tagihan.');
+        }
 
         if ($visit->invoice) {
             return redirect()->route('cashier.show', $visit->invoice)->with('success', 'Tagihan sudah tersedia.');

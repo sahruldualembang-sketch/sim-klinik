@@ -13,7 +13,9 @@
 
     <x-page-header title="Matriks Hak Akses" subtitle="Atur izin setiap peran. Perubahan berlaku langsung setelah disimpan.">
         <x-slot name="actions">
-            <a href="{{ route('users.index') }}" class="btn-secondary"><x-icon name="users" class="h-4 w-4" /> Pengguna</a>
+            @can('users.view')
+                <a href="{{ route('users.index') }}" class="btn-secondary"><x-icon name="users" class="h-4 w-4" /> Pengguna</a>
+            @endcan
         </x-slot>
     </x-page-header>
 

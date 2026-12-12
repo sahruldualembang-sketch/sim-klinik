@@ -52,7 +52,7 @@ class SupportingRequestController extends Controller
         $doctor = auth()->user()->doctor;
         $visits = Visit::query()
             ->whereDate('visit_date', '>=', today()->subDays(7))
-            ->whereIn('status', [Visit::STATUS_DOKTER, Visit::STATUS_BAYAR, Visit::STATUS_SELESAI])
+            ->whereIn('status', [Visit::STATUS_DOKTER, Visit::STATUS_BAYAR])
             ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))
             ->with(['patient', 'polyclinic'])
             ->orderByDesc('visit_date')
@@ -60,6 +60,10 @@ class SupportingRequestController extends Controller
             ->get();
 
         $selectedVisit = $request->filled('visit_id') ? Visit::query()->with('patient')->find($request->query('visit_id')) : null;
+
+        if ($selectedVisit) {
+            $this->ensureDoctorOwns($selectedVisit);
+        }
 
         return view('supporting.create', compact('visits', 'selectedVisit', 'request'));
     }
@@ -70,6 +74,11 @@ class SupportingRequestController extends Controller
 
         $data = $request->validated();
         $visit = Visit::query()->with('patient')->findOrFail($data['visit_id']);
+
+        if (in_array($visit->status, [Visit::STATUS_BATAL, Visit::STATUS_SELESAI], true)) {
+            return back()->with('error', 'Kunjungan sudah selesai atau dibatalkan. Permintaan penunjang tidak dapat dibuat.');
+        }
+
         $doctor = auth()->user()->doctor;
 
         if ($doctor && (int) $visit->doctor_id !== (int) $doctor->id) {
@@ -130,6 +139,10 @@ class SupportingRequestController extends Controller
     public function update(Request $request, SupportingRequest $supporting)
     {
         $this->authorize('verify', $supporting);
+
+        if ($supporting->status === 'terverifikasi') {
+            return back()->with('error', 'Permintaan penunjang yang sudah terverifikasi tidak dapat diubah.');
+        }
 
         $data = $request->validate([
             'status' => ['required', Rule::in(['menunggu', 'diproses', 'selesai', 'terverifikasi', 'batal'])],

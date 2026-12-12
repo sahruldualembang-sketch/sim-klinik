@@ -10,12 +10,11 @@
 # Suara keluar ke HDMI bila TV tersambung, kalau tidak ke speaker komputer.
 # Perangkat bisa dipaksa lewat ANNOUNCE_SINK.
 set -u
+umask 077
 
 PIPER_HOME="${PIPER_HOME:-$HOME/.local/share/piper-sim-klinik}"
 MODEL="${ANNOUNCE_MODEL:-$PIPER_HOME/voices/id_ID-news_tts-medium.onnx}"
 PIPER_BIN="${ANNOUNCE_PIPER:-$PIPER_HOME/piper/piper}"
-LOG="${ANNOUNCE_LOG:-/tmp/announce-queue.log}"
-PIDFILE="${ANNOUNCE_PIDFILE:-${TMPDIR:-/tmp}/announce-queue.pid}"
 
 # PipeWire butuh XDG_RUNTIME_DIR. Server web bisa saja dijalankan tanpa
 # variabel ini (mis. lewat systemd atau cron), jadi dipasang di sini.
@@ -26,6 +25,10 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ "$(uname -s 2>/dev/null)" = "Linux" ]; the
         [ -d "$XDG_RUNTIME_DIR" ] && export XDG_RUNTIME_DIR
     fi
 fi
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+LOG="${ANNOUNCE_LOG:-$RUNTIME_DIR/announce-queue.log}"
+PIDFILE="${ANNOUNCE_PIDFILE:-$RUNTIME_DIR/announce-queue.pid}"
 
 # Linux memakai LD_LIBRARY_PATH, macOS memakai DYLD_LIBRARY_PATH. Keduanya
 # dipasang supaya skrip yang sama jalan di kedua sistem.
@@ -234,7 +237,7 @@ if [ ! -s "$OUT" ]; then
     ES="$PIPER_HOME/piper/espeak-ng"
     if [ -x "$ES" ]; then
         ESPEAK_DATA_PATH="$PIPER_HOME/piper/espeak-ng-data" \
-            "$ES" -v id -w "$OUT" "$TEXT" >>"$LOG" 2>&1
+            "$ES" -v id -w "$OUT" -- "$TEXT" >>"$LOG" 2>&1
     fi
 fi
 

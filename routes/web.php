@@ -32,7 +32,7 @@ Route::get('antrean/display', [QueueController::class, 'display'])->name('queues
 Route::get('antrean/display/data', [QueueController::class, 'displayData'])->name('queues.display.data');
 
 Route::middleware(['auth', 'active'])->group(function () {
-    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->middleware('can:dashboard.view')->name('dashboard');
 
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -68,7 +68,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Rekam medis
     Route::get('rekam-medis', [MedicalRecordController::class, 'index'])->middleware('can:medical-records.view')->name('medical-records.index');
     Route::get('rekam-medis/{visit}', [MedicalRecordController::class, 'show'])->middleware('can:medical-records.view')->name('medical-records.show');
-    Route::get('rekam-medis/{visit}/edit', [MedicalRecordController::class, 'edit'])->middleware('can:medical-records.view')->name('medical-records.edit');
+    Route::get('rekam-medis/{visit}/edit', [MedicalRecordController::class, 'edit'])->middleware('can:medical-records.update')->name('medical-records.edit');
     Route::put('rekam-medis/{visit}', [MedicalRecordController::class, 'update'])->middleware('can:medical-records.update')->name('medical-records.update');
 
     // Pemeriksaan & tindakan
@@ -83,14 +83,14 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('resep', [PrescriptionController::class, 'store'])->middleware('can:prescriptions.create')->name('prescriptions.store');
     Route::get('resep/{prescription}', [PrescriptionController::class, 'show'])->middleware('can:prescriptions.view')->name('prescriptions.show');
     Route::get('resep/{prescription}/pdf', [PrescriptionController::class, 'pdf'])->middleware('can:prescriptions.view')->name('prescriptions.pdf');
-    Route::patch('resep/{prescription}/status', [PrescriptionController::class, 'updateStatus'])->middleware('can:prescriptions.dispense')->name('prescriptions.status');
+    Route::patch('resep/{prescription}/status', [PrescriptionController::class, 'updateStatus'])->name('prescriptions.status');
 
     // Penunjang
     Route::get('penunjang', [SupportingRequestController::class, 'index'])->middleware('can:supporting.view')->name('supporting.index');
     Route::get('penunjang/baru', [SupportingRequestController::class, 'create'])->middleware('can:supporting.create')->name('supporting.create');
     Route::post('penunjang', [SupportingRequestController::class, 'store'])->middleware('can:supporting.create')->name('supporting.store');
     Route::get('penunjang/{supporting}', [SupportingRequestController::class, 'show'])->middleware('can:supporting.view')->name('supporting.show');
-    Route::get('penunjang/{supporting}/lampiran', [SupportingRequestController::class, 'attachment'])->name('supporting.attachment');
+    Route::get('penunjang/{supporting}/lampiran', [SupportingRequestController::class, 'attachment'])->middleware('can:supporting.view')->name('supporting.attachment');
     Route::patch('penunjang/{supporting}', [SupportingRequestController::class, 'update'])->middleware('can:supporting.verify')->name('supporting.update');
 
     // Kasir

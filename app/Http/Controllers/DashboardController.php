@@ -8,11 +8,14 @@ use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Visit;
 use App\Services\QueueService;
+use App\Support\DoctorDataScope;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
 
 class DashboardController extends Controller
 {
+    use DoctorDataScope;
+
     public function __invoke(QueueService $queueService)
     {
         $today = today();
@@ -28,7 +31,9 @@ class DashboardController extends Controller
         $revenueToday = (float) Payment::query()->whereDate('paid_at', $today)->sum('amount');
         $revenueYesterday = (float) Payment::query()->whereDate('paid_at', $yesterday)->sum('amount');
 
-        $invoicesToday = Invoice::query()->whereDate('created_at', $today)->get();
+        $invoicesToday = Invoice::query()
+            ->whereHas('visit', fn ($query) => $query->whereDate('visit_date', $today))
+            ->get();
         $paidInvoices = $invoicesToday->where('status', 'lunas')->count();
         $unpaidInvoices = $invoicesToday->whereIn('status', ['belum_bayar', 'sebagian'])->count();
 
@@ -78,16 +83,19 @@ class DashboardController extends Controller
                 ];
             });
 
-        $queueList = Visit::query()
+        $queueQuery = Visit::query()
             ->whereDate('visit_date', $today)
             ->active()
             ->with(['patient', 'polyclinic', 'doctor.user'])
             ->orderBy('polyclinic_id')
-            ->orderBy('queue_number')
-            ->limit(8)
-            ->get();
+            ->orderBy('queue_number');
 
-        $recentActivities = Activity::query()->with('causer')->latest()->limit(6)->get();
+        $this->scopeVisitRecords($queueQuery);
+        $queueList = $queueQuery->limit(8)->get();
+
+        $recentActivities = auth()->user()?->can('audit.view')
+            ? Activity::query()->with('causer')->latest()->limit(6)->get()
+            : collect();
 
         $patientGrowth = $this->patientGrowth();
         $newPatientsLastMonth = $patientGrowth->sum('count');
@@ -106,7 +114,9 @@ class DashboardController extends Controller
             'paid' => $paidInvoices,
             'unpaid' => $unpaidInvoices,
             'paid_amount' => (float) $invoicesToday->where('status', 'lunas')->sum('grand_total'),
-            'unpaid_amount' => (float) $invoicesToday->whereIn('status', ['belum_bayar', 'sebagian'])->sum('grand_total'),
+            'unpaid_amount' => (float) $invoicesToday->whereIn('status', ['belum_bayar', 'sebagian'])->sum(
+                fn (Invoice $invoice) => max(0, (float) $invoice->grand_total - (float) $invoice->paid_amount)
+            ),
         ];
 
         // D-2: widget keuangan hanya untuk peran yang berhak melihat angka

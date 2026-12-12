@@ -83,12 +83,19 @@ class PatientController extends Controller
             },
         ]);
 
-        $records = $patient->medicalRecords()
-            ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))
-            ->with(['visit.polyclinic', 'doctor.user'])->limit(10)->get();
-        $invoices = $patient->invoices()
-            ->when($doctor, fn ($query) => $query->whereHas('visit', fn ($sub) => $sub->where('doctor_id', $doctor->id)))
-            ->with('visit')->limit(10)->get();
+        $user = auth()->user();
+
+        $records = $user?->can('medical-records.view')
+            ? $patient->medicalRecords()
+                ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))
+                ->with(['visit.polyclinic', 'doctor.user'])->limit(10)->get()
+            : collect();
+
+        $invoices = $user?->can('invoices.view')
+            ? $patient->invoices()
+                ->when($doctor, fn ($query) => $query->whereHas('visit', fn ($sub) => $sub->where('doctor_id', $doctor->id)))
+                ->with('visit')->limit(10)->get()
+            : collect();
 
         return view('patients.show', compact('patient', 'records', 'invoices'));
     }

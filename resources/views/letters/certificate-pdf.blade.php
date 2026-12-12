@@ -43,9 +43,6 @@
                 <tr><td>Usia / Jenis kelamin</td><td>: {{ $visit->patient->age }} tahun / {{ $visit->patient->gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</td></tr>
                 <tr><td>Alamat</td><td>: {{ $visit->patient->address ?: '-' }}</td></tr>
                 <tr><td>Tanggal pemeriksaan</td><td>: {{ $visit->visit_date?->locale('id')->translatedFormat('j F Y') }}</td></tr>
-                @if ($record?->diagnosis)
-                    <tr><td>Diagnosis</td><td>: {{ $record->diagnosis }}</td></tr>
-                @endif
             </table>
 
             @if ($type === 'sehat')

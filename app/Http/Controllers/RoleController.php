@@ -42,12 +42,30 @@ class RoleController extends Controller
         ]);
 
         if ($role->name === 'admin') {
+            if (! $request->user()->hasRole('admin')) {
+                abort(403, 'Hanya administrator yang dapat mengubah hak akses peran administrator.');
+            }
+
             $role->syncPermissions(Permission::all());
 
             return back()->with('warning', 'Peran Administrator selalu memiliki seluruh izin dan tidak dapat dikurangi.');
         }
 
-        $role->syncPermissions($data['permissions'] ?? []);
+        $requestedPermissions = $data['permissions'] ?? [];
+
+        if (! $request->user()->hasRole('admin')) {
+            $heldPermissions = $request->user()->getAllPermissions()->pluck('name')->all();
+            $disallowed = array_diff($requestedPermissions, $heldPermissions);
+            if ($disallowed !== []) {
+                abort(403, 'Anda tidak dapat memberikan izin yang tidak Anda miliki.');
+            }
+        }
+
+        if ($request->user()->hasRole($role->name) && ! in_array('roles.manage', $requestedPermissions, true)) {
+            return back()->with('error', 'Anda tidak dapat mencabut izin hak akses dari peran Anda sendiri.');
+        }
+
+        $role->syncPermissions($requestedPermissions);
 
         activity('hak-akses')
             ->causedBy($request->user())

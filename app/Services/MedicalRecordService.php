@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MedicalRecord;
 use App\Models\User;
 use App\Models\Visit;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,8 +23,17 @@ class MedicalRecordService
      */
     public function save(Visit $visit, array $data, User $user, ?string $reason = null): MedicalRecord
     {
+        if ($visit->status === Visit::STATUS_BATAL) {
+            throw ValidationException::withMessages([
+                'status' => 'Kunjungan dibatalkan. Rekam medis tidak dapat disimpan.',
+            ]);
+        }
+
         return DB::transaction(function () use ($visit, $data, $user, $reason) {
-            $record = $visit->medicalRecord;
+            $record = MedicalRecord::query()
+                ->where('visit_id', $visit->id)
+                ->lockForUpdate()
+                ->first();
             $payload = Arr::only($data, self::FIELDS);
             $payload['status'] = $payload['status'] ?? 'draft';
 
@@ -35,9 +45,18 @@ class MedicalRecordService
                     'finalized_at' => $payload['status'] === 'final' ? now() : null,
                 ]);
             } else {
-                $changed = collect($payload)->contains(
-                    fn ($value, $key) => (string) $record->{$key} !== (string) $value
-                );
+                if ($record->status === 'final' && $payload['status'] !== 'final') {
+                    throw ValidationException::withMessages([
+                        'status' => 'Rekam medis yang sudah final tidak dapat dikembalikan ke draft.',
+                    ]);
+                }
+
+                $changed = collect($payload)->contains(function ($value, $key) use ($record) {
+                    $current = $record->{$key};
+                    $currentNormalized = $current instanceof CarbonInterface ? $current->format('Y-m-d') : (string) $current;
+
+                    return $currentNormalized !== (string) $value;
+                });
 
                 if ($changed && $record->status === 'final') {
                     if (! $reason || mb_strlen(trim($reason)) < 5) {
@@ -60,7 +79,10 @@ class MedicalRecordService
                 $record->save();
             }
 
-            if ($payload['status'] === 'final') {
+            if (
+                $payload['status'] === 'final'
+                && in_array($visit->status, [Visit::STATUS_MENUNGGU, Visit::STATUS_DIPANGGIL, Visit::STATUS_PERAWAT], true)
+            ) {
                 $visit->forceFill(['status' => Visit::STATUS_DOKTER])->save();
             }
 

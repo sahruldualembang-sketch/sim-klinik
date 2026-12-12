@@ -4,11 +4,22 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Visit;
+use App\Support\DoctorDataScope;
+use Illuminate\Http\Request;
 
 class VisitApiController extends Controller
 {
-    public function show(Visit $visit)
+    use DoctorDataScope;
+
+    public function show(Request $request, Visit $visit)
     {
+        $user = $request->user();
+        abort_unless(
+            $user->can('queues.view') || $user->can('registrations.view') || $user->can('medical-records.view'),
+            403
+        );
+        $this->ensureDoctorOwns($visit);
+
         $visit->load(['patient', 'polyclinic', 'doctor.user', 'invoice']);
 
         return response()->json([
@@ -25,7 +36,7 @@ class VisitApiController extends Controller
                 ],
                 'polyclinic' => $visit->polyclinic?->name,
                 'doctor' => $visit->doctor?->user?->name,
-                'invoice' => $visit->invoice ? [
+                'invoice' => ($user->can('invoices.view') && $visit->invoice) ? [
                     'no_invoice' => $visit->invoice->no_invoice,
                     'grand_total' => (float) $visit->invoice->grand_total,
                     'status' => $visit->invoice->status,

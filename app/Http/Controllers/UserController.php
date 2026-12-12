@@ -15,11 +15,14 @@ class UserController extends Controller
         $this->authorize('users.view');
 
         $q = trim((string) $request->query('q'));
+        $roleFilter = $request->query('role');
+        $validRoles = Role::query()->pluck('name')->all();
+        $roleFilter = in_array($roleFilter, $validRoles, true) ? $roleFilter : null;
 
         $users = User::query()
             ->with('roles')
             ->when($q !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")))
-            ->when($request->filled('role'), fn ($query) => $query->role($request->query('role')))
+            ->when($roleFilter, fn ($query) => $query->role($roleFilter))
             ->orderBy('name')
             ->paginate(12)
             ->withQueryString();
@@ -51,6 +54,10 @@ class UserController extends Controller
         $this->authorize('users.manage');
 
         $data = $request->validated();
+
+        if (! $request->user()->hasRole('admin') && $data['role'] === 'admin') {
+            abort(403, 'Hanya administrator yang dapat menetapkan peran administrator.');
+        }
 
         $user = User::query()->create([
             'name' => $data['name'],
@@ -89,12 +96,17 @@ class UserController extends Controller
         $data = $request->validated();
         $newRole = $data['role'];
         $currentRole = $user->getRoleNames()->first();
+        $isActive = $request->boolean('is_active');
 
-        if ($user->id === $request->user()->id && ($newRole !== $currentRole || ! $request->boolean('is_active'))) {
+        if (! $request->user()->hasRole('admin') && ($currentRole === 'admin' || $newRole === 'admin')) {
+            abort(403, 'Hanya administrator yang dapat mengelola akun atau peran administrator.');
+        }
+
+        if ($user->id === $request->user()->id && ($newRole !== $currentRole || ! $isActive)) {
             return back()->withInput()->with('error', 'Anda tidak dapat mengubah peran atau menonaktifkan akun sendiri.');
         }
 
-        if ($currentRole === 'admin' && $newRole !== 'admin') {
+        if ($currentRole === 'admin' && ($newRole !== 'admin' || ! $isActive)) {
             $otherAdmins = User::query()->role('admin')->where('id', '!=', $user->id)->where('is_active', true)->count();
             if ($otherAdmins === 0) {
                 return back()->withInput()->with('error', 'Minimal satu administrator aktif harus tetap ada.');
@@ -105,7 +117,7 @@ class UserController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'phone' => $data['phone'] ?? null,
-            'is_active' => $request->boolean('is_active'),
+            'is_active' => $isActive,
         ];
 
         if (! empty($data['password'])) {
@@ -114,6 +126,10 @@ class UserController extends Controller
 
         $user->update($payload);
         $user->syncRoles([$newRole]);
+
+        if (! $isActive || $newRole !== $currentRole) {
+            $user->tokens()->delete();
+        }
 
         return redirect()->route('users.index')->with('success', "Akun {$user->name} berhasil diperbarui.");
     }

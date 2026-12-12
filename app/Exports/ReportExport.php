@@ -23,46 +23,63 @@ class ReportExport implements FromCollection, ShouldAutoSize, WithColumnWidths, 
     {
         return match ($this->report['type']) {
             'revenue' => collect($this->report['daily'])->map(fn ($row) => [
-                $row['date'],
+                $this->sanitizeCell($row['date']),
                 $row['visits'],
                 $row['revenue'],
             ]),
             'services' => $this->report['services']->map(fn ($row) => [
-                $row['name'],
-                ucfirst($row['category']),
+                $this->sanitizeCell($row['name']),
+                $this->sanitizeCell(ucfirst($row['category'])),
                 $row['qty'],
                 $row['revenue'],
             ]),
             'finance' => collect()
                 ->concat([['Per Kasir', '', '', '']])
                 ->concat($this->report['finance']['by_cashier']->map(fn ($row) => [
-                    'Per Kasir', $row['name'], $row['count'], $row['amount'],
+                    'Per Kasir', $this->sanitizeCell($row['name']), $row['count'], $row['amount'],
                 ]))
                 ->concat([['', '', '', ''], ['Per Shift', '', '', '']])
                 ->concat($this->report['finance']['by_shift']->map(fn ($row) => [
-                    'Per Shift', $row['date'].' '.$row['label'], $row['count'], $row['amount'],
+                    'Per Shift', $this->sanitizeCell($row['date'].' '.$row['label']), $row['count'], $row['amount'],
                 ]))
                 ->concat([['', '', '', ''], ['Rekap Diskon', '', '', '']])
                 ->concat($this->report['finance']['discounts']->map(fn ($row) => [
-                    'Rekap Diskon', $row['no_invoice'].' — '.$row['patient'], $row['date'], $row['discount'],
+                    'Rekap Diskon', $this->sanitizeCell($row['no_invoice'].' — '.$row['patient']), $this->sanitizeCell($row['date']), $row['discount'],
                 ]))
                 ->concat([['Rekap Diskon', 'TOTAL DISKON', '', $this->report['finance']['total_discount']]])
                 ->concat([['', '', '', ''], ['Piutang Menua', '', '', '']])
                 ->concat($this->report['finance']['aging']->map(fn ($row) => [
-                    'Piutang Menua', $row['bucket'], $row['count'], $row['amount'],
+                    'Piutang Menua', $this->sanitizeCell($row['bucket']), $row['count'], $row['amount'],
                 ])),
             default => $this->report['visits']->map(fn ($visit) => [
-                $visit->no_kunjungan,
-                $visit->visit_date?->format('d/m/Y'),
-                $visit->patient?->no_rm,
-                $visit->patient?->name,
-                $visit->polyclinic?->name,
-                $visit->doctor?->user?->name,
-                $visit->status_label,
+                $this->sanitizeCell($visit->no_kunjungan),
+                $this->sanitizeCell($visit->visit_date?->format('d/m/Y')),
+                $this->sanitizeCell($visit->patient?->no_rm),
+                $this->sanitizeCell($visit->patient?->name),
+                $this->sanitizeCell($visit->polyclinic?->name),
+                $this->sanitizeCell($visit->doctor?->user?->name),
+                $this->sanitizeCell($visit->status_label),
                 (float) ($visit->invoice?->grand_total ?? 0),
                 (float) ($visit->invoice?->paid_amount ?? 0),
             ]),
         };
+    }
+
+    protected function sanitizeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        if (is_numeric($value)) {
+            return $value;
+        }
+
+        if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     public function headings(): array

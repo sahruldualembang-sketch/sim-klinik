@@ -143,40 +143,42 @@
         </aside>
 
         @can('integrations.manage')
-            <div x-show="editIntegration" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-                <div class="absolute inset-0 bg-navy/40 backdrop-blur-sm" @click="editIntegration = null"></div>
-                <div class="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-float" x-show="editIntegration" x-transition>
-                    <div class="flex items-start justify-between">
-                        <div>
-                            <h3 class="text-[15px] font-extrabold text-ink">Konfigurasi integrasi</h3>
-                            <p class="text-[10.5px] font-medium text-faint" x-text="editIntegration?.type"></p>
+            <template x-if="editIntegration">
+                <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                    <div class="absolute inset-0 bg-navy/40 backdrop-blur-sm" @click="editIntegration = null"></div>
+                    <div class="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-float" x-transition>
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="text-[15px] font-extrabold text-ink">Konfigurasi integrasi</h3>
+                                <p class="text-[10.5px] font-medium text-faint" x-text="editIntegration?.type"></p>
+                            </div>
+                            <button type="button" @click="editIntegration = null" class="text-faint hover:text-ink"><x-icon name="x" class="h-4 w-4" /></button>
                         </div>
-                        <button type="button" @click="editIntegration = null" class="text-faint hover:text-ink"><x-icon name="x" class="h-4 w-4" /></button>
+                        <form method="POST" :action="'{{ url('/integrasi') }}/' + editIntegration?.id" class="mt-4 space-y-2.5">
+                            @csrf
+                            @method('PUT')
+                            <div><label class="label">Nama integrasi</label><input name="name" x-model="editIntegration.name" class="input" required></div>
+                            <div><label class="label">Base URL</label><input name="base_url" x-model="editIntegration.base_url" class="input" placeholder="https://api.example.com/v1"></div>
+                            <div>
+                                <label class="label">API key <span class="font-medium text-faint">(kosongkan untuk mempertahankan)</span></label>
+                                <input name="api_key" class="input" autocomplete="new-password" placeholder="••••••••">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="label">Timeout (detik)</label><input type="number" name="timeout" x-model.number="editIntegration.timeout" min="1" max="60" class="input"></div>
+                                <div><label class="label">Retry</label><input type="number" name="retry" x-model.number="editIntegration.retry" min="0" max="5" class="input"></div>
+                            </div>
+                            <label class="flex items-center gap-2 text-[11px] font-semibold">
+                                <input type="hidden" name="is_active" value="0">
+                                <input type="checkbox" name="is_active" value="1" x-model="editIntegration.is_active" class="rounded border-line text-primary-600"> Integrasi aktif
+                            </label>
+                            <div class="flex justify-end gap-2 pt-2">
+                                <button type="button" class="btn-secondary" @click="editIntegration = null">Batal</button>
+                                <button class="btn-primary">Simpan Konfigurasi</button>
+                            </div>
+                        </form>
                     </div>
-                    <form method="POST" :action="'{{ url('/integrasi') }}/' + editIntegration?.id" class="mt-4 space-y-2.5" x-show="editIntegration">
-                        @csrf
-                        @method('PUT')
-                        <div><label class="label">Nama integrasi</label><input name="name" x-model="editIntegration.name" class="input" required></div>
-                        <div><label class="label">Base URL</label><input name="base_url" x-model="editIntegration.base_url" class="input" placeholder="https://api.example.com/v1"></div>
-                        <div>
-                            <label class="label">API key <span class="font-medium text-faint">(kosongkan untuk mempertahankan)</span></label>
-                            <input name="api_key" class="input" autocomplete="new-password" placeholder="••••••••">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label class="label">Timeout (detik)</label><input type="number" name="timeout" x-model.number="editIntegration.timeout" min="1" max="60" class="input"></div>
-                            <div><label class="label">Retry</label><input type="number" name="retry" x-model.number="editIntegration.retry" min="0" max="5" class="input"></div>
-                        </div>
-                        <label class="flex items-center gap-2 text-[11px] font-semibold">
-                            <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" x-model="editIntegration.is_active" class="rounded border-line text-primary-600"> Integrasi aktif
-                        </label>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" class="btn-secondary" @click="editIntegration = null">Batal</button>
-                            <button class="btn-primary">Simpan Konfigurasi</button>
-                        </div>
-                    </form>
                 </div>
-            </div>
+            </template>
         @endcan
     </div>
 </x-app-layout>

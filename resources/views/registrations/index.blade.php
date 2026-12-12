@@ -93,7 +93,11 @@
                                     <div class="flex items-center gap-2.5">
                                         <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-[9px] font-extrabold text-primary-700">{{ initials($visit->patient?->name) }}</span>
                                         <div class="min-w-0">
-                                            <a href="{{ route('patients.show', $visit->patient) }}" class="block truncate text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                            @can('patients.view')
+                                                <a href="{{ route('patients.show', $visit->patient) }}" class="block truncate text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                            @else
+                                                <span class="block truncate text-[11.5px] font-bold text-ink">{{ $visit->patient?->name }}</span>
+                                            @endcan
                                             <p class="text-[9.5px] font-semibold text-faint">{{ $visit->patient?->no_rm }}</p>
                                         </div>
                                     </div>

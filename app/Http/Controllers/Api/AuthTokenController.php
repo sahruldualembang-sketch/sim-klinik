@@ -28,9 +28,17 @@ class AuthTokenController extends Controller
             throw ValidationException::withMessages(['email' => 'Akun tidak aktif.']);
         }
 
-        $abilities = ['patients:read', 'visits:read'];
-        if ($user->hasRole('admin')) {
+        $abilities = [];
+        if ($user->can('patients.view')) {
+            $abilities[] = 'patients:read';
+        }
+        if ($user->can('queues.view') || $user->can('registrations.view') || $user->can('medical-records.view')) {
+            $abilities[] = 'visits:read';
+        }
+        if ($user->hasRole('admin') || $user->can('integrations.manage')) {
             $abilities[] = 'integrations:write';
+        }
+        if ($user->hasRole('admin')) {
             $abilities[] = 'medical-records:read';
         }
 

@@ -3,7 +3,9 @@
 
     <x-page-header :title="'Pemeriksaan Awal · '.$visit->patient?->name" :subtitle="'Antrean '.$visit->queue_code.' · '.$visit->polyclinic?->name.' · '.$visit->doctor?->user?->name">
         <x-slot name="actions">
-            <a href="{{ route('queues.index') }}" class="btn-secondary"><x-icon name="arrow-left" class="h-4 w-4" /> Antrean</a>
+            @can('queues.view')
+                <a href="{{ route('queues.index') }}" class="btn-secondary"><x-icon name="arrow-left" class="h-4 w-4" /> Antrean</a>
+            @endcan
             @can('medical-records.view')
                 <a href="{{ route('medical-records.show', $visit) }}" class="btn-soft">Lihat Rekam Medis</a>
             @endcan
@@ -12,7 +14,7 @@
 
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <form method="POST" action="{{ route('vitals.store', $visit) }}" class="space-y-4 xl:col-span-2"
-              x-data="{ sys: '{{ old('systolic', $vital->systolic ?? '') }}', dia: '{{ old('diastolic', $vital->diastolic ?? '') }}', w: '{{ old('weight', $vital->weight ?? '') }}', h: '{{ old('height', $vital->height ?? '') }}',
+              x-data="{ sys: @js((string) old('systolic', $vital->systolic ?? '')), dia: @js((string) old('diastolic', $vital->diastolic ?? '')), w: @js((string) old('weight', $vital->weight ?? '')), h: @js((string) old('height', $vital->height ?? '')),
                         get bmi() { if (!this.w || !this.h || this.h <= 0) return '—'; return (this.w / Math.pow(this.h / 100, 2)).toFixed(1); } }">
             @csrf
 
@@ -115,7 +117,9 @@
             </div>
 
             <div class="flex items-center justify-end gap-2">
-                <a href="{{ route('queues.index') }}" class="btn-secondary">Batal</a>
+                @can('queues.view')
+                    <a href="{{ route('queues.index') }}" class="btn-secondary">Batal</a>
+                @endcan
                 <button type="submit" class="btn-primary"><x-icon name="check" class="h-4 w-4" /> Simpan Tanda Vital</button>
             </div>
         </form>

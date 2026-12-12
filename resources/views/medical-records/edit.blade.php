@@ -23,7 +23,7 @@
     @endif
 
     <form method="POST" action="{{ $action }}" class="grid grid-cols-1 gap-4 xl:grid-cols-3"
-          x-data="{ status: '{{ old('status', $record->status ?? 'final') }}', finalExists: {{ $isFinal ? 'true' : 'false' }} }">
+          x-data="{ status: @js((string) old('status', $record->status ?? 'final')), finalExists: {{ $isFinal ? 'true' : 'false' }} }">
         @csrf
         @method('PUT')
 
@@ -92,12 +92,15 @@
                     </div>
                     <div>
                         <label for="follow_up_date" class="label">Jadwal kontrol</label>
-                        <input id="follow_up_date" name="follow_up_date" type="date" min="{{ today()->toDateString() }}" value="{{ old('follow_up_date', $record?->follow_up_date?->format('Y-m-d')) }}" class="input">
+                        @php $minFollowUp = $record?->follow_up_date?->isPast() ? null : today()->toDateString(); @endphp
+                        <input id="follow_up_date" name="follow_up_date" type="date" @if ($minFollowUp) min="{{ $minFollowUp }}" @endif value="{{ old('follow_up_date', $record?->follow_up_date?->format('Y-m-d')) }}" class="input">
                     </div>
                     <div>
                         <label for="status" class="label">Status rekam medis</label>
                         <select id="status" name="status" class="input" x-model="status">
-                            <option value="draft">Draft (dapat diubah)</option>
+                            @unless ($isFinal)
+                                <option value="draft">Draft (dapat diubah)</option>
+                            @endunless
                             <option value="final">Final (terkunci, revisi berjejak)</option>
                         </select>
                     </div>

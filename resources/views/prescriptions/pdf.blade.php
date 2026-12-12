@@ -103,7 +103,7 @@
             <table style="width: 100%; margin-top: 16px;">
                 <tr>
                     <td style="width: 120px;">
-                        <img src="data:image/png;base64,{{ $qrCode }}" style="width: 120px; height: 120px;" alt="QR verifikasi resep">
+                        <img src="data:{{ $qrMime ?? 'image/png' }};base64,{{ $qrCode }}" style="width: 120px; height: 120px;" alt="QR verifikasi resep">
                     </td>
                     <td style="vertical-align: middle; padding-left: 12px;">
                         <div style="font-size: 10px; font-weight: bold;">Verifikasi keaslian resep</div>

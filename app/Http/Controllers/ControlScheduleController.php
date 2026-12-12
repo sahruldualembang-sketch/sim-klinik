@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MedicalRecord;
 use App\Models\Polyclinic;
+use App\Models\Visit;
 use App\Support\DoctorDataScope;
 use Illuminate\Http\Request;
 
@@ -27,6 +28,8 @@ class ControlScheduleController extends Controller
 
         $base = $this->scopeViaVisit(MedicalRecord::query())
             ->whereNotNull('follow_up_date')
+            ->whereHas('visit', fn ($query) => $query->where('status', '!=', Visit::STATUS_BATAL))
+            ->whereHas('patient', fn ($query) => $query->whereNull('deleted_at')->where('is_active', true))
             ->with(['visit.patient', 'visit.polyclinic', 'doctor.user'])
             ->when($request->filled('from'), fn ($query) => $query->whereDate('follow_up_date', '>=', $request->query('from')))
             ->when($request->filled('to'), fn ($query) => $query->whereDate('follow_up_date', '<=', $request->query('to')))

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MedicalRecord;
+use App\Models\Visit;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
 
@@ -18,6 +19,8 @@ class SendControlReminders extends Command
 
         $records = MedicalRecord::query()
             ->whereDate('follow_up_date', $tomorrow->toDateString())
+            ->whereHas('visit', fn ($query) => $query->where('status', '!=', Visit::STATUS_BATAL))
+            ->whereHas('patient', fn ($query) => $query->whereNull('deleted_at')->where('is_active', true))
             ->with(['patient', 'doctor.user'])
             ->get();
 

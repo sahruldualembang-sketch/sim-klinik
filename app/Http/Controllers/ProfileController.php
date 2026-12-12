@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,18 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        if ($user->hasRole('admin')) {
+            $otherAdmins = User::query()
+                ->role('admin')
+                ->where('id', '!=', $user->id)
+                ->where('is_active', true)
+                ->count();
+
+            if ($otherAdmins === 0) {
+                return Redirect::route('profile.edit')->with('error', 'Minimal satu administrator aktif harus tetap ada.');
+            }
+        }
 
         // Akun tidak dihapus permanen agar jejak audit dan relasi klinis tetap utuh.
         $user->update(['is_active' => false]);

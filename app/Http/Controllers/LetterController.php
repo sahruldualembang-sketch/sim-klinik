@@ -20,17 +20,28 @@ class LetterController extends Controller
     {
         $this->ensureDoctorOwns($visit);
 
+        if ($visit->status === Visit::STATUS_BATAL || ! $visit->medicalRecord) {
+            abort(422, 'Surat rujukan hanya dapat diterbitkan untuk kunjungan aktif yang memiliki rekam medis.');
+        }
+
         $visit->load(['patient', 'polyclinic', 'doctor.user', 'medicalRecord']);
 
         $number = 'SRJ-'.now()->format('Ymd').'-'.str_pad((string) $visit->id, 4, '0', STR_PAD_LEFT);
+        $destination = trim((string) request()->query('tujuan', ''));
+        $destination = $destination !== '' ? mb_substr($destination, 0, 150) : 'Rumah Sakit Rujukan';
+
+        activity('surat')
+            ->performedOn($visit)
+            ->causedBy(auth()->user())
+            ->withProperties(['number' => $number, 'type' => 'rujukan', 'destination' => $destination])
+            ->log('Menerbitkan surat rujukan');
 
         $pdf = Pdf::loadView('letters.referral-pdf', [
             'visit' => $visit,
             'record' => $visit->medicalRecord,
             'clinic' => setting(),
             'number' => $number,
-            // Tujuan rujukan opsional lewat ?tujuan=..., default generik.
-            'destination' => trim((string) request()->query('tujuan', '')) ?: 'Rumah Sakit Rujukan',
+            'destination' => $destination,
         ])->setPaper('a4');
 
         return $pdf->download("surat-rujukan-{$number}.pdf");
@@ -40,6 +51,10 @@ class LetterController extends Controller
     {
         $this->ensureDoctorOwns($visit);
 
+        if ($visit->status === Visit::STATUS_BATAL || ! $visit->medicalRecord) {
+            abort(422, 'Surat keterangan hanya dapat diterbitkan untuk kunjungan aktif yang memiliki rekam medis.');
+        }
+
         $visit->load(['patient', 'polyclinic', 'doctor.user', 'medicalRecord']);
 
         $type = request()->query('jenis', 'sakit') === 'sehat' ? 'sehat' : 'sakit';
@@ -47,6 +62,12 @@ class LetterController extends Controller
         $restDays = max(1, min($restDays, 14));
 
         $number = 'SKT-'.now()->format('Ymd').'-'.str_pad((string) $visit->id, 4, '0', STR_PAD_LEFT);
+
+        activity('surat')
+            ->performedOn($visit)
+            ->causedBy(auth()->user())
+            ->withProperties(['number' => $number, 'type' => $type, 'rest_days' => $type === 'sakit' ? $restDays : null])
+            ->log("Menerbitkan surat keterangan {$type}");
 
         $pdf = Pdf::loadView('letters.certificate-pdf', [
             'visit' => $visit,

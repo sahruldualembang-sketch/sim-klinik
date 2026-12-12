@@ -9,7 +9,9 @@ class PatientRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->isMethod('post')
+            ? ($this->user()?->can('patients.create') ?? false)
+            : ($this->user()?->can('patients.update') ?? false);
     }
 
     public function rules(): array

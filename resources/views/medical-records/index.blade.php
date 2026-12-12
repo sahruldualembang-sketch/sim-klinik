@@ -3,7 +3,9 @@
 
     <x-page-header title="Rekam Medis Elektronik" subtitle="Dokumentasi SOAP, diagnosis, dan riwayat layanan pasien.">
         <x-slot name="actions">
-            <a href="{{ route('procedures.index') }}" class="btn-secondary"><x-icon name="stethoscope" class="h-4 w-4" /> Tindakan</a>
+            @can('procedures.view')
+                <a href="{{ route('procedures.index') }}" class="btn-secondary"><x-icon name="stethoscope" class="h-4 w-4" /> Tindakan</a>
+            @endcan
             @can('prescriptions.create')
                 <a href="{{ route('prescriptions.create') }}" class="btn-primary"><x-icon name="pill" class="h-4 w-4" /> Buat Resep</a>
             @endcan
@@ -70,7 +72,11 @@
                         @foreach ($visits as $visit)
                             <tr>
                                 <td>
-                                    <a href="{{ route('patients.show', $visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                    @can('patients.view')
+                                        <a href="{{ route('patients.show', $visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                    @else
+                                        <span class="text-[11.5px] font-bold text-ink">{{ $visit->patient?->name }}</span>
+                                    @endcan
                                     <p class="text-[9.5px] font-semibold text-faint">{{ $visit->patient?->no_rm }} · {{ $visit->patient?->age }} thn</p>
                                 </td>
                                 <td>

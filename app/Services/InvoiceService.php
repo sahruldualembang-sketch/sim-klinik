@@ -20,16 +20,29 @@ class InvoiceService
      */
     public function generateForVisit(Visit $visit, ?User $user = null, float $discount = 0): Invoice
     {
+        if ($visit->status === Visit::STATUS_BATAL) {
+            throw new RuntimeException('Kunjungan yang dibatalkan tidak dapat dibuatkan tagihan.');
+        }
+
         return DB::transaction(function () use ($visit, $user, $discount) {
-            $invoice = Invoice::query()->firstOrCreate(
-                ['visit_id' => $visit->id],
-                [
+            $invoice = Invoice::query()
+                ->where('visit_id', $visit->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $invoice) {
+                $invoice = Invoice::query()->create([
+                    'visit_id' => $visit->id,
                     'no_invoice' => $this->numbers->invoiceNumber($visit->visit_date?->toDateString()),
                     'patient_id' => $visit->patient_id,
                     'created_by' => $user?->id,
                     'status' => 'belum_bayar',
-                ]
-            );
+                ]);
+            }
+
+            if ($invoice->status === 'lunas') {
+                return $invoice;
+            }
 
             $consultation = Service::query()
                 ->where('code', 'KONS-'.$visit->polyclinic?->code)
@@ -41,7 +54,21 @@ class InvoiceService
                 $this->addItem($invoice, 'consultation', $consultation->id, $consultation->name, 1, (float) $consultation->price);
             }
 
-            foreach ($visit->procedures()->with('service')->get() as $procedure) {
+            $procedures = $visit->procedures()->with('service')->get();
+
+            if ($invoice->status !== 'lunas') {
+                $activeProcedureIds = $procedures->pluck('id')->all();
+                $invoice->items()
+                    ->where('item_type', 'procedure')
+                    ->when(
+                        $activeProcedureIds !== [],
+                        fn ($query) => $query->whereNotIn('reference_id', $activeProcedureIds),
+                        fn ($query) => $query
+                    )
+                    ->delete();
+            }
+
+            foreach ($procedures as $procedure) {
                 if ($procedure->service && ! $invoice->items()->where('item_type', 'procedure')->where('reference_id', $procedure->id)->exists()) {
                     $this->addItem(
                         $invoice,
@@ -58,7 +85,22 @@ class InvoiceService
                 $invoice->discount = min($discount, (float) $invoice->items()->sum('subtotal'));
             }
 
-            return $this->recalculate($invoice);
+            $invoice = $this->recalculate($invoice);
+
+            if (in_array($visit->status, [
+                Visit::STATUS_MENUNGGU,
+                Visit::STATUS_DIPANGGIL,
+                Visit::STATUS_PERAWAT,
+                Visit::STATUS_DOKTER,
+                Visit::STATUS_BAYAR,
+            ], true)) {
+                $visit->forceFill([
+                    'status' => $invoice->status === 'lunas' ? Visit::STATUS_SELESAI : Visit::STATUS_BAYAR,
+                    'finished_at' => $invoice->status === 'lunas' ? ($visit->finished_at ?? now()) : $visit->finished_at,
+                ])->save();
+            }
+
+            return $invoice;
         });
     }
 
@@ -82,8 +124,8 @@ class InvoiceService
         $paid = (float) $invoice->payments()->sum('amount');
 
         $status = match (true) {
+            $grand <= 0 || $paid + 0.01 >= $grand => 'lunas',
             $paid <= 0 => 'belum_bayar',
-            $paid + 0.01 >= $grand => 'lunas',
             default => 'sebagian',
         };
 
@@ -101,21 +143,27 @@ class InvoiceService
 
     public function recordPayment(Invoice $invoice, array $data, User $cashier): Payment
     {
-        if ($invoice->status === 'lunas') {
-            throw new RuntimeException('Tagihan ini sudah lunas.');
-        }
-
         $amount = round((float) $data['amount'], 2);
         if ($amount <= 0) {
             throw new RuntimeException('Nominal pembayaran harus lebih besar dari nol.');
         }
 
-        if ($amount > $invoice->remaining + 0.01) {
-            throw new RuntimeException('Nominal pembayaran melebihi sisa tagihan.');
-        }
-
         return DB::transaction(function () use ($invoice, $data, $cashier, $amount) {
-            $payment = $invoice->payments()->create([
+            $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+
+            if ($locked->visit?->status === Visit::STATUS_BATAL) {
+                throw new RuntimeException('Kunjungan yang dibatalkan tidak dapat menerima pembayaran.');
+            }
+
+            if ($locked->status === 'lunas') {
+                throw new RuntimeException('Tagihan ini sudah lunas.');
+            }
+
+            if ($amount > $locked->remaining + 0.01) {
+                throw new RuntimeException('Nominal pembayaran melebihi sisa tagihan.');
+            }
+
+            $payment = $locked->payments()->create([
                 'no_payment' => $this->numbers->paymentNumber(),
                 'method' => $data['method'],
                 'amount' => $amount,
@@ -125,17 +173,17 @@ class InvoiceService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $invoice = $this->recalculate($invoice);
+            $locked = $this->recalculate($locked);
 
-            if ($invoice->status === 'lunas') {
-                $invoice->visit?->forceFill([
+            if ($locked->status === 'lunas') {
+                $locked->visit?->forceFill([
                     'status' => Visit::STATUS_SELESAI,
                     'finished_at' => now(),
                 ])->save();
             }
 
             activity('pembayaran')
-                ->performedOn($invoice)
+                ->performedOn($locked)
                 ->causedBy($cashier)
                 ->withProperties([
                     'no_payment' => $payment->no_payment,

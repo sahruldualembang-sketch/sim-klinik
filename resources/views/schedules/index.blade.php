@@ -3,8 +3,8 @@
 
     @php
         $allSchedules = $doctors->flatMap->schedules;
-        $weekSessions = $allSchedules->whereIn('day_of_week', [1, 2, 3, 4, 5, 6])->count();
-        $weekQuota = $allSchedules->whereIn('day_of_week', [1, 2, 3, 4, 5, 6])->sum('quota');
+        $weekSessions = $allSchedules->whereIn('day_of_week', [0, 1, 2, 3, 4, 5, 6])->count();
+        $weekQuota = $allSchedules->whereIn('day_of_week', [0, 1, 2, 3, 4, 5, 6])->sum('quota');
     @endphp
 
     <div x-data="{ addOpen: false, editOpen: false, edit: {} }" @open-add-schedule.window="if (!edit.day_of_week) { edit = { day_of_week: 1, start_time: '08:00', end_time: '14:00', quota: 20, is_active: true }; } addOpen = true">
@@ -20,16 +20,13 @@
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <x-stat-card label="Dokter aktif" :value="$doctors->count()" icon="stethoscope" hint="dokter terdaftar" />
-        <x-stat-card label="Sesi per minggu" :value="$weekSessions" icon="calendar-check" hint="Senin–Sabtu" />
+        <x-stat-card label="Sesi per minggu" :value="$weekSessions" icon="calendar-check" hint="Senin–Minggu" />
         <x-stat-card label="Total kuota" :value="$weekQuota" icon="users" hint="kapasitas mingguan" />
         <x-stat-card label="Penyesuaian" :value="$overrides->count()" icon="calendar" hint="cuti / jadwal khusus" />
     </div>
 
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
             @foreach ($days as $dayNumber => $dayName)
-                @if ($dayNumber === 0)
-                    @continue
-                @endif
                 <div class="card p-3.5">
                     <div class="mb-2.5 flex items-center justify-between">
                         <p class="text-[11px] font-extrabold uppercase tracking-wider text-ink">{{ $dayName }}</p>

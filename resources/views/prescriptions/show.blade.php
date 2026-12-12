@@ -122,6 +122,23 @@
                 @if ($prescription->dispensed_at)
                     <p class="mt-3 text-[9.5px] font-medium text-faint">Diberikan ke pasien {{ $prescription->dispensed_at->locale('id')->translatedFormat('j M Y, H:i') }}@if ($prescription->dispenser) oleh {{ $prescription->dispenser->name }}@endif</p>
                 @endif
+
+                @if (! in_array($prescription->status, ['diserahkan', 'batal'], true) && (auth()->user()?->can('prescriptions.create') || auth()->user()?->can('prescriptions.dispense')))
+                    <div class="mt-3 flex flex-col gap-1.5 border-t border-line pt-3">
+                        <form method="POST" action="{{ route('prescriptions.status', $prescription) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="diserahkan">
+                            <button class="btn-soft btn-sm w-full">Tandai Sudah Diberikan</button>
+                        </form>
+                        <form method="POST" action="{{ route('prescriptions.status', $prescription) }}" onsubmit="return confirm('Batalkan resep ini?')">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="batal">
+                            <button class="btn-ghost btn-sm w-full text-red-500 hover:bg-red-50 hover:text-red-600">Batalkan Resep</button>
+                        </form>
+                    </div>
+                @endif
             </div>
 
             <div class="card card-pad">

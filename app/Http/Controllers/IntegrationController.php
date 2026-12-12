@@ -130,7 +130,10 @@ class IntegrationController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $configs = IntegrationConfig::query()->orderBy('name')->get();
+        $configs = IntegrationConfig::query()
+            ->whereNotIn('type', ['apotek', 'asuransi'])
+            ->orderBy('name')
+            ->get();
 
         return view('integrations.logs', compact('logs', 'configs'));
     }

@@ -26,10 +26,12 @@
 
     <x-page-header title="Ringkasan Klinik" :subtitle="now()->locale('id')->translatedFormat('l, j F Y').' · Data operasional hari ini'">
         <x-slot name="actions">
-            <a href="{{ route('queues.index') }}" class="chip">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                Antrean real-time
-            </a>
+            @can('queues.view')
+                <a href="{{ route('queues.index') }}" class="chip">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                    Antrean real-time
+                </a>
+            @endcan
             @can('registrations.create')
                 <a href="{{ route('registrations.create') }}" class="btn-primary">
                     <x-icon name="plus" class="h-4 w-4" />
@@ -158,9 +160,11 @@
                         <h2 class="text-[15px] font-extrabold tracking-[-0.02em] text-ink">Antrean aktif</h2>
                         <p class="mt-0.5 text-[11px] font-medium text-muted">Pasien yang sedang menunggu atau dilayani.</p>
                     </div>
-                    <a href="{{ route('queues.index') }}" class="chip hover:border-primary-200 hover:text-primary-600">
-                        Lihat semua <x-icon name="chevron-right" class="h-3 w-3" />
-                    </a>
+                    @can('queues.view')
+                        <a href="{{ route('queues.index') }}" class="chip hover:border-primary-200 hover:text-primary-600">
+                            Lihat semua <x-icon name="chevron-right" class="h-3 w-3" />
+                        </a>
+                    @endcan
                 </div>
 
                 @if ($queueList->isEmpty())
@@ -201,7 +205,9 @@
                                                     </form>
                                                 @endcan
                                             @else
-                                                <a href="{{ route('medical-records.show', $visit) }}" class="btn-secondary btn-sm">Detail</a>
+                                                @can('medical-records.view')
+                                                    <a href="{{ route('medical-records.show', $visit) }}" class="btn-secondary btn-sm">Detail</a>
+                                                @endcan
                                             @endif
                                         </td>
                                     </tr>
@@ -332,40 +338,40 @@
                 @endcan
             </div>
 
-            <!-- Recent activity -->
-            <div class="card card-pad">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <h2 class="text-[15px] font-extrabold tracking-[-0.02em] text-ink">Aktivitas terbaru</h2>
-                        <p class="mt-0.5 text-[11px] font-medium text-muted">Jejak audit sistem.</p>
-                    </div>
-                    <x-icon name="activity" class="h-4 w-4 text-primary-500" />
-                </div>
-
-                <div class="mt-4 space-y-3.5">
-                    @forelse ($recentActivities as $activity)
-                        <div class="flex gap-2.5">
-                            <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#f4f5fa] text-muted">
-                                <x-icon name="activity" class="h-3 w-3" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-[11px] font-semibold leading-snug text-ink/85">{{ $activity->description }}</p>
-                                <p class="mt-0.5 text-[9.5px] font-medium text-faint">
-                                    {{ $activity->causer?->name ?? 'Sistem' }} · {{ $activity->created_at?->diffForHumans() }}
-                                </p>
-                            </div>
+            @can('audit.view')
+                <!-- Recent activity -->
+                <div class="card card-pad">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h2 class="text-[15px] font-extrabold tracking-[-0.02em] text-ink">Aktivitas terbaru</h2>
+                            <p class="mt-0.5 text-[11px] font-medium text-muted">Jejak audit sistem.</p>
                         </div>
-                    @empty
-                        <p class="py-3 text-center text-[11px] font-medium text-muted">Belum ada aktivitas.</p>
-                    @endforelse
-                </div>
+                        <x-icon name="activity" class="h-4 w-4 text-primary-500" />
+                    </div>
 
-                @can('audit.view')
+                    <div class="mt-4 space-y-3.5">
+                        @forelse ($recentActivities as $activity)
+                            <div class="flex gap-2.5">
+                                <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#f4f5fa] text-muted">
+                                    <x-icon name="activity" class="h-3 w-3" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[11px] font-semibold leading-snug text-ink/85">{{ $activity->description }}</p>
+                                    <p class="mt-0.5 text-[9.5px] font-medium text-faint">
+                                        {{ $activity->causer?->name ?? 'Sistem' }} · {{ $activity->created_at?->diffForHumans() }}
+                                    </p>
+                                </div>
+                            </div>
+                        @empty
+                            <p class="py-3 text-center text-[11px] font-medium text-muted">Belum ada aktivitas.</p>
+                        @endforelse
+                    </div>
+
                     <a href="{{ route('audit.index') }}" class="mt-4 flex items-center justify-center gap-1.5 rounded-xl border border-line py-2 text-[11px] font-bold text-muted transition hover:border-primary-200 hover:text-primary-600">
                         Buka audit aktivitas <x-icon name="chevron-right" class="h-3 w-3" />
                     </a>
-                @endcan
-            </div>
+                </div>
+            @endcan
         </div>
     </div>
 </x-app-layout>

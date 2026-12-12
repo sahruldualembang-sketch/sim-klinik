@@ -18,7 +18,7 @@ class PortalController extends Controller
     public function create()
     {
         $polyclinics = Polyclinic::query()->active()->get();
-        $doctors = Doctor::query()->active()->with(['user', 'polyclinic'])->get();
+        $doctors = Doctor::query()->active()->whereHas('user', fn ($q) => $q->where('is_active', true))->with(['user', 'polyclinic'])->get();
 
         return view('portal.create', compact('polyclinics', 'doctors'));
     }
@@ -33,18 +33,24 @@ class PortalController extends Controller
             'date' => ['required', 'date'],
         ]);
 
+        $doctor = Doctor::query()
+            ->where('is_active', true)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->findOrFail((int) $validated['doctor_id']);
+
         $date = Carbon::parse($validated['date'])->startOfDay();
-        $schedule = $queue->effectiveSchedule((int) $validated['doctor_id'], $date);
-        $remaining = $queue->remainingQuota((int) $validated['doctor_id'], $date);
+        $schedule = $queue->effectiveSchedule($doctor->id, $date);
+        $remaining = $queue->remainingQuota($doctor->id, $date);
+        $available = (bool) ($schedule['available'] ?? false);
 
         return response()->json([
-            'available' => (bool) ($schedule['available'] ?? false),
+            'available' => $available,
             'start_time' => $schedule['start_time'] ?? null,
             'end_time' => $schedule['end_time'] ?? null,
             'quota' => $schedule['quota'] ?? 0,
-            'booked' => $queue->bookedCount((int) $validated['doctor_id'], $date),
+            'booked' => $queue->bookedCount($doctor->id, $date),
             'remaining' => $remaining,
-            'reason' => $schedule['reason'] ?? null,
+            'reason' => $available ? null : 'Dokter tidak praktik pada tanggal ini.',
         ]);
     }
 
@@ -68,7 +74,11 @@ class PortalController extends Controller
         ]);
 
         $polyclinic = Polyclinic::query()->where('is_active', true)->findOrFail($data['polyclinic_id']);
-        $doctor = Doctor::query()->where('is_active', true)->with('user')->findOrFail($data['doctor_id']);
+        $doctor = Doctor::query()
+            ->where('is_active', true)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->with('user')
+            ->findOrFail($data['doctor_id']);
         $date = Carbon::parse($data['visit_date'])->startOfDay();
 
         if ((int) $doctor->polyclinic_id !== (int) $polyclinic->id) {
@@ -91,12 +101,21 @@ class PortalController extends Controller
 
             $patient = null;
             $phone = trim((string) ($data['phone'] ?? ''));
+            $nikInput = trim((string) ($data['nik'] ?? ''));
+            $birthDateInput = Carbon::parse($data['birth_date'])->toDateString();
 
             if ($phone !== '') {
-                $patient = Patient::query()
+                $candidates = Patient::query()
                     ->where('phone', $phone)
                     ->where('is_active', true)
-                    ->first();
+                    ->get();
+
+                $patient = $candidates->first(function (Patient $candidate) use ($birthDateInput, $nikInput) {
+                    $birthMatch = $candidate->birth_date?->toDateString() === $birthDateInput;
+                    $nikMatch = $nikInput !== '' && $candidate->nik === $nikInput;
+
+                    return $birthMatch || $nikMatch;
+                });
             }
 
             if (! $patient) {
@@ -146,7 +165,7 @@ class PortalController extends Controller
         return redirect()->route('portal.confirmation')->with('portal_reservation', [
             'queue_code' => $visit->queue_code,
             'no_kunjungan' => $visit->no_kunjungan,
-            'patient_name' => $visit->patient->name,
+            'patient_name' => $data['name'],
             'polyclinic' => $visit->polyclinic->name,
             'doctor' => $visit->doctor->user?->name ?? '-',
             'visit_date' => $visit->visit_date->locale('id')->translatedFormat('l, j F Y'),

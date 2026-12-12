@@ -2,7 +2,7 @@
     <x-slot name="title">Tindakan · {{ $visit->patient?->name }}</x-slot>
 
     @php
-        $locked = $visit->invoice?->status === 'lunas';
+        $locked = $visit->invoice?->status === 'lunas' || in_array($visit->status, [\App\Models\Visit::STATUS_BATAL, \App\Models\Visit::STATUS_SELESAI], true);
     @endphp
 
     <x-page-header :title="'Tindakan · '.$visit->patient?->name" :subtitle="'Antrean '.$visit->queue_code.' · '.$visit->polyclinic?->name.' · '.$visit->doctor?->user?->name">

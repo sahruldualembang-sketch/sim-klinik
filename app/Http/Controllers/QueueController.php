@@ -8,12 +8,16 @@ use App\Models\Visit;
 use App\Models\User;
 use App\Services\AnnouncementService;
 use App\Services\NotificationService;
+use App\Support\DoctorDataScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Throwable;
 
 class QueueController extends Controller
 {
+    use DoctorDataScope;
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Visit::class);
@@ -183,6 +187,7 @@ class QueueController extends Controller
             'stats' => [
                 'total' => $visits->count(),
                 'called' => $visits->where('status', Visit::STATUS_DIPANGGIL)->count(),
+                'served' => $visits->whereIn('status', [Visit::STATUS_PERAWAT, Visit::STATUS_DOKTER, Visit::STATUS_BAYAR])->count(),
                 'waiting' => $visits->where('status', 'menunggu')->count(),
                 'polyclinics' => $visits->groupBy('polyclinic_id')->count(),
             ],
@@ -192,26 +197,45 @@ class QueueController extends Controller
 
     public function callNext(Request $request)
     {
+        abort_unless($request->user()->can('queues.manage'), 403);
+
         $data = $request->validate([
             'polyclinic_id' => ['nullable', 'integer', 'exists:polyclinics,id'],
         ]);
 
-        $next = Visit::query()
-            ->whereDate('visit_date', today())
-            ->where('status', Visit::STATUS_MENUNGGU)
-            ->when($data['polyclinic_id'] ?? null, fn ($query, $id) => $query->where('polyclinic_id', $id))
-            ->orderBy('queue_number')
-            ->orderBy('id')
-            ->first();
+        $doctor = $this->scopedDoctor();
+
+        if ($this->doctorRestricted() && ! $doctor) {
+            return back()->with('error', 'Profil dokter belum terdaftar.');
+        }
+
+        $next = DB::transaction(function () use ($data, $doctor) {
+            $candidate = Visit::query()
+                ->whereDate('visit_date', today())
+                ->where('status', Visit::STATUS_MENUNGGU)
+                ->when($data['polyclinic_id'] ?? null, fn ($query, $id) => $query->where('polyclinic_id', $id))
+                ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))
+                ->orderBy('polyclinic_id')
+                ->orderBy('queue_number')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $candidate) {
+                return null;
+            }
+
+            $candidate->update([
+                'status' => Visit::STATUS_DIPANGGIL,
+                'called_at' => now(),
+            ]);
+
+            return $candidate;
+        });
 
         if (! $next) {
             return back()->with('error', 'Tidak ada antrean berstatus menunggu pada poli yang dipilih.');
         }
-
-        $next->update([
-            'status' => Visit::STATUS_DIPANGGIL,
-            'called_at' => now(),
-        ]);
 
         $this->notifyCalled($next);
         $this->announceCalled($next);
@@ -222,6 +246,11 @@ class QueueController extends Controller
     public function call(Visit $visit)
     {
         $this->authorize('update', $visit);
+        $this->ensureDoctorOwns($visit);
+
+        if (! $visit->visit_date?->isToday()) {
+            return back()->with('error', 'Hanya antrean hari ini yang dapat dipanggil.');
+        }
 
         if ($visit->status === Visit::STATUS_MENUNGGU || $visit->status === Visit::STATUS_DIPANGGIL) {
             $visit->update([
@@ -241,6 +270,7 @@ class QueueController extends Controller
     public function updateStatus(Request $request, Visit $visit)
     {
         $this->authorize('update', $visit);
+        $this->ensureDoctorOwns($visit);
 
         $data = $request->validate([
             'status' => ['required', Rule::in([
@@ -255,12 +285,23 @@ class QueueController extends Controller
 
         $target = $data['status'];
 
-        if ($target === Visit::STATUS_BATAL && $visit->invoice?->payments()->exists()) {
-            return back()->with('error', 'Kunjungan yang sudah memiliki pembayaran tidak dapat dibatalkan.');
+        if ($target === Visit::STATUS_BATAL && ($visit->invoice()->exists() || $visit->invoice?->payments()->exists())) {
+            return back()->with('error', 'Kunjungan yang sudah memiliki tagihan atau pembayaran tidak dapat dibatalkan.');
         }
 
-        if ($visit->status === Visit::STATUS_SELESAI) {
-            return back()->with('error', 'Kunjungan sudah selesai dan tidak dapat diubah.');
+        if (in_array($visit->status, [Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
+            return back()->with('error', 'Kunjungan sudah selesai atau dibatalkan dan tidak dapat diubah.');
+        }
+
+        if ($target === Visit::STATUS_SELESAI && $visit->invoice && $visit->invoice->status !== 'lunas') {
+            return back()->with('error', 'Kunjungan dengan tagihan belum lunas tidak dapat ditandai selesai.');
+        }
+
+        if (
+            $visit->status === Visit::STATUS_BAYAR
+            && in_array($target, [Visit::STATUS_DIPANGGIL, Visit::STATUS_PERAWAT, Visit::STATUS_DOKTER], true)
+        ) {
+            return back()->with('error', 'Kunjungan yang sudah menunggu pembayaran tidak dapat dikembalikan ke pemeriksaan.');
         }
 
         $visit->update([

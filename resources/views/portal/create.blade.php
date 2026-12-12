@@ -135,7 +135,9 @@
                         } else if (data.remaining === 0) {
                             info.textContent = 'Kuota dokter pada tanggal tersebut sudah penuh.';
                         } else {
-                            info.textContent = 'Praktik ' + data.start_time.slice(0, 5) + '–' + data.end_time.slice(0, 5) + ' · sisa kuota ' + data.remaining + ' dari ' + data.quota + '.';
+                            var start = data.start_time ? data.start_time.slice(0, 5) : '-';
+                            var end = data.end_time ? data.end_time.slice(0, 5) : '-';
+                            info.textContent = 'Praktik ' + start + '–' + end + ' · sisa kuota ' + data.remaining + ' dari ' + data.quota + '.';
                         }
                     })
                     .catch(function () { info.textContent = ''; });

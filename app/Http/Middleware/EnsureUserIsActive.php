@@ -12,6 +12,10 @@ class EnsureUserIsActive
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && $request->user()->is_active === false) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json(['message' => 'Akun Anda telah dinonaktifkan.'], 403);
+            }
+
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

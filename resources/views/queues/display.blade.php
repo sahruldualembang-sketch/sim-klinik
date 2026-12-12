@@ -289,7 +289,7 @@
                 renderCalled(called);
                 renderGroups(data.groups, called);
                 setStat('stat-total', data.stats.total);
-                setStat('stat-served', data.stats.called);
+                setStat('stat-served', data.stats.served ?? data.stats.called);
                 setStat('stat-waiting', data.stats.waiting);
                 setStat('stat-poly', data.stats.polyclinics);
             } catch (e) { /* jaringan putus sementara; coba lagi nanti */ }

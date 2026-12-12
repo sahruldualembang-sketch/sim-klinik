@@ -135,7 +135,11 @@
                                     <p class="mt-1 text-[9px] font-medium text-faint">{{ $visit->no_kunjungan }}</p>
                                 </td>
                                 <td>
-                                    <a href="{{ route('patients.show', $visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                    @can('patients.view')
+                                        <a href="{{ route('patients.show', $visit->patient) }}" class="text-[11.5px] font-bold text-ink hover:text-primary-600">{{ $visit->patient?->name }}</a>
+                                    @else
+                                        <span class="text-[11.5px] font-bold text-ink">{{ $visit->patient?->name }}</span>
+                                    @endcan
                                     <p class="text-[9.5px] font-semibold text-faint">{{ $visit->patient?->no_rm }} · {{ $visit->patient?->age }} thn</p>
                                 </td>
                                 <td>
@@ -170,13 +174,15 @@
                                                 <a href="{{ route('medical-records.show', $visit) }}" class="btn-soft btn-sm">Buka RME</a>
                                             @endcan
                                         @elseif ($visit->status === 'menunggu_pembayaran')
-                                            @can('invoices.view')
-                                                @if ($visit->invoice)
+                                            @if ($visit->invoice)
+                                                @can('invoices.view')
                                                     <a href="{{ route('cashier.show', $visit->invoice) }}" class="btn-soft btn-sm">Kasir</a>
-                                                @else
+                                                @endcan
+                                            @else
+                                                @can('invoices.create')
                                                     <form method="POST" action="{{ route('cashier.generate', $visit) }}">@csrf<button class="btn-soft btn-sm">Buat Tagihan</button></form>
-                                                @endif
-                                            @endcan
+                                                @endcan
+                                            @endif
                                         @endif
 
                                         @if (in_array($visit->status, ['menunggu', 'dipanggil', 'diperiksa_perawat', 'diperiksa_dokter'], true) && auth()->user()->can('queues.manage'))

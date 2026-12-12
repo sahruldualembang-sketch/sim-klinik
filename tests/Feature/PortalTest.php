@@ -85,13 +85,43 @@ class PortalTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->post('/reservasi', $this->payload(['name' => 'Nama Baru Diabaikan']))
+        $this->post('/reservasi', $this->payload([
+            'name' => 'Nama Baru Diabaikan',
+            'birth_date' => '1985-01-01',
+        ]))
             ->assertRedirect(route('portal.confirmation'));
 
         $this->assertSame(1, Patient::query()->where('phone', '0812999888777')->count());
         $visit = Visit::query()->firstOrFail();
         $this->assertSame($existing->id, $visit->patient_id);
         $this->assertSame('Pasien Lama', $visit->patient->name);
+    }
+
+    public function test_reservasi_tidak_menautkan_pasien_lama_dan_tidak_membocorkan_nama_bila_identitas_tidak_cocok(): void
+    {
+        $existing = Patient::query()->create([
+            'no_rm' => 'RM-910003',
+            'nik' => '3171000000000103',
+            'name' => 'Rahasia Pasien Terdaftar',
+            'birth_date' => '1985-01-01',
+            'gender' => 'L',
+            'phone' => '0812999888777',
+            'is_active' => true,
+        ]);
+
+        $response = $this->followingRedirects()->post('/reservasi', $this->payload([
+            'name' => 'Pengunjung Baru',
+            'nik' => '3171000000000888',
+            'birth_date' => '1995-07-07',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Pengunjung Baru')
+            ->assertDontSee('Rahasia Pasien Terdaftar');
+
+        $this->assertSame(2, Patient::query()->where('phone', '0812999888777')->count());
+        $visit = Visit::query()->latest('id')->firstOrFail();
+        $this->assertNotSame($existing->id, $visit->patient_id);
     }
 
     public function test_reservasi_ditolak_bila_kuota_penuh(): void

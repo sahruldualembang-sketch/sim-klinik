@@ -132,37 +132,37 @@
                 @endif
             </div>
 
-            <div class="card overflow-hidden">
-                <div class="px-5 pb-3 pt-5 sm:px-6">
-                    <h2 class="text-[14px] font-extrabold text-ink">Riwayat rekam medis</h2>
-                    <p class="text-[10.5px] font-medium text-faint">Diagnosis dan rencana tindak lanjut terakhir.</p>
-                </div>
-                @if ($records->isEmpty())
-                    <x-empty-state title="Belum ada rekam medis" description="Rekam medis akan tampil setelah dokter mengisi pemeriksaan." icon="clipboard" />
-                @else
-                    <div class="divide-y divide-line">
-                        @foreach ($records as $record)
-                            <div class="flex flex-wrap items-start gap-3 px-5 py-3.5 sm:px-6">
-                                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600"><x-icon name="clipboard" class="h-4 w-4" /></span>
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-[12px] font-extrabold text-ink">{{ $record->diagnosis ?: 'Belum ada diagnosis' }}</p>
-                                        @if ($record->icd10_code)<span class="badge bg-[#f4f5fa] text-muted">{{ $record->icd10_code }}</span>@endif
-                                        @if ($record->status === 'final')<x-badge status="terverifikasi" label="Final" />@endif
-                                    </div>
-                                    <p class="mt-0.5 text-[10.5px] font-medium text-faint">
-                                        {{ $record->visit?->visit_date?->locale('id')->translatedFormat('j M Y') }} · {{ $record->doctor?->user?->name ?? 'Dokter' }} · {{ $record->visit?->polyclinic?->name }}
-                                    </p>
-                                    <p class="mt-1 line-clamp-2 text-[11px] font-medium leading-relaxed text-muted">{{ $record->assessment ?: $record->subjective }}</p>
-                                </div>
-                                @can('medical-records.view')
-                                    <a href="{{ route('medical-records.show', $record->visit) }}" class="btn-secondary btn-sm">Buka RME</a>
-                                @endcan
-                            </div>
-                        @endforeach
+            @can('medical-records.view')
+                <div class="card overflow-hidden">
+                    <div class="px-5 pb-3 pt-5 sm:px-6">
+                        <h2 class="text-[14px] font-extrabold text-ink">Riwayat rekam medis</h2>
+                        <p class="text-[10.5px] font-medium text-faint">Diagnosis dan rencana tindak lanjut terakhir.</p>
                     </div>
-                @endif
-            </div>
+                    @if ($records->isEmpty())
+                        <x-empty-state title="Belum ada rekam medis" description="Rekam medis akan tampil setelah dokter mengisi pemeriksaan." icon="clipboard" />
+                    @else
+                        <div class="divide-y divide-line">
+                            @foreach ($records as $record)
+                                <div class="flex flex-wrap items-start gap-3 px-5 py-3.5 sm:px-6">
+                                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-600"><x-icon name="clipboard" class="h-4 w-4" /></span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <p class="text-[12px] font-extrabold text-ink">{{ $record->diagnosis ?: 'Belum ada diagnosis' }}</p>
+                                            @if ($record->icd10_code)<span class="badge bg-[#f4f5fa] text-muted">{{ $record->icd10_code }}</span>@endif
+                                            @if ($record->status === 'final')<x-badge status="terverifikasi" label="Final" />@endif
+                                        </div>
+                                        <p class="mt-0.5 text-[10.5px] font-medium text-faint">
+                                            {{ $record->visit?->visit_date?->locale('id')->translatedFormat('j M Y') }} · {{ $record->doctor?->user?->name ?? 'Dokter' }} · {{ $record->visit?->polyclinic?->name }}
+                                        </p>
+                                        <p class="mt-1 line-clamp-2 text-[11px] font-medium leading-relaxed text-muted">{{ $record->assessment ?: $record->subjective }}</p>
+                                    </div>
+                                    <a href="{{ route('medical-records.show', $record->visit) }}" class="btn-secondary btn-sm">Buka RME</a>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endcan
         </div>
 
         <aside class="space-y-4">
@@ -225,34 +225,38 @@
                     </div>
                 @endif
 
-                @can('patients.update')
-                    <a href="{{ route('patients.edit', $patient) }}" class="btn-secondary mt-4 w-full">Edit data pasien</a>
-                @endcan
+                @unless ($patient->trashed())
+                    @can('patients.update')
+                        <a href="{{ route('patients.edit', $patient) }}" class="btn-secondary mt-4 w-full">Edit data pasien</a>
+                    @endcan
+                @endunless
             </div>
 
-            <div class="card overflow-hidden">
-                <div class="px-5 pb-3 pt-5">
-                    <h2 class="text-[13px] font-extrabold text-ink">Tagihan terakhir</h2>
-                </div>
-                @if ($invoices->isEmpty())
-                    <x-empty-state title="Belum ada tagihan" icon="receipt" />
-                @else
-                    <div class="divide-y divide-line">
-                        @foreach ($invoices->take(6) as $invoice)
-                            <div class="flex items-center justify-between gap-2 px-5 py-3">
-                                <div class="min-w-0">
-                                    <p class="truncate text-[11px] font-bold text-ink">{{ $invoice->no_invoice }}</p>
-                                    <p class="text-[9.5px] font-medium text-faint">{{ $invoice->visit?->visit_date?->format('d/m/Y') }}</p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="text-[11px] font-extrabold text-ink">{{ rupiah($invoice->grand_total) }}</p>
-                                    <x-badge :status="$invoice->status" />
-                                </div>
-                            </div>
-                        @endforeach
+            @can('invoices.view')
+                <div class="card overflow-hidden">
+                    <div class="px-5 pb-3 pt-5">
+                        <h2 class="text-[13px] font-extrabold text-ink">Tagihan terakhir</h2>
                     </div>
-                @endif
-            </div>
+                    @if ($invoices->isEmpty())
+                        <x-empty-state title="Belum ada tagihan" icon="receipt" />
+                    @else
+                        <div class="divide-y divide-line">
+                            @foreach ($invoices->take(6) as $invoice)
+                                <div class="flex items-center justify-between gap-2 px-5 py-3">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-[11px] font-bold text-ink">{{ $invoice->no_invoice }}</p>
+                                        <p class="text-[9.5px] font-medium text-faint">{{ $invoice->visit?->visit_date?->format('d/m/Y') }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-[11px] font-extrabold text-ink">{{ rupiah($invoice->grand_total) }}</p>
+                                        <x-badge :status="$invoice->status" />
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endcan
         </aside>
     </div>
 </x-app-layout>

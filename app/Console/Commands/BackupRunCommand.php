@@ -31,15 +31,15 @@ class BackupRunCommand extends Command
     public function handle(): int
     {
         $outDir = $this->option('path') ?: storage_path('app/backups');
-        if (! is_dir($outDir) && ! mkdir($outDir, 0755, true) && ! is_dir($outDir)) {
+        if (! is_dir($outDir) && ! mkdir($outDir, 0700, true) && ! is_dir($outDir)) {
             $this->error("Tidak dapat membuat direktori {$outDir}.");
 
             return self::FAILURE;
         }
 
         $stamp = now()->format('Y-m-d_His');
-        $tmpDir = sys_get_temp_dir().'/simklinik-backup-'.$stamp;
-        if (! mkdir($tmpDir, 0700, true) && ! is_dir($tmpDir)) {
+        $tmpDir = sys_get_temp_dir().'/simklinik-backup-'.$stamp.'-'.bin2hex(random_bytes(8));
+        if (! mkdir($tmpDir, 0700, true)) {
             $this->error('Tidak dapat membuat direktori sementara.');
 
             return self::FAILURE;
@@ -146,7 +146,9 @@ class BackupRunCommand extends Command
 
         $target = $tmpDir.'/database.sql';
         $cnf = $tmpDir.'/my.cnf';
-        $cnfContent = "[client]\nhost=".($config['host'] ?? '127.0.0.1')."\nport=".($config['port'] ?? 3306)."\nuser=".($config['username'] ?? '')."\npassword=".($config['password'] ?? '')."\n";
+        $user = addcslashes((string) ($config['username'] ?? ''), "\"\\");
+        $password = addcslashes((string) ($config['password'] ?? ''), "\"\\");
+        $cnfContent = "[client]\nhost=".($config['host'] ?? '127.0.0.1')."\nport=".($config['port'] ?? 3306)."\nuser=\"{$user}\"\npassword=\"{$password}\"\n";
         file_put_contents($cnf, $cnfContent);
         chmod($cnf, 0600);
 

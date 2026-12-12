@@ -22,7 +22,7 @@ class DocumentNumberService
 
     public function patientNumber(): string
     {
-        $next = ((int) Patient::withTrashed()->max('id')) + 1;
+        $next = ((int) Patient::withTrashed()->lockForUpdate()->max('id')) + 1;
         $prefix = $this->prefix('rm_prefix', 'RM');
 
         do {
@@ -38,7 +38,7 @@ class DocumentNumberService
     {
         $date = $date ?: today()->toDateString();
         $base = 'KUN-'.str_replace('-', '', $date).'-';
-        $last = Visit::query()->where('no_kunjungan', 'like', $base.'%')->count();
+        $last = Visit::query()->where('no_kunjungan', 'like', $base.'%')->lockForUpdate()->count();
 
         do {
             $last++;
@@ -53,8 +53,9 @@ class DocumentNumberService
         $date = $date ?: today()->toDateString();
 
         return ((int) Visit::query()
-            ->where('visit_date', $date)
+            ->whereDate('visit_date', $date)
             ->where('polyclinic_id', $polyclinicId)
+            ->lockForUpdate()
             ->max('queue_number')) + 1;
     }
 
@@ -63,7 +64,7 @@ class DocumentNumberService
         $date = $date ?: today()->toDateString();
         $prefix = $this->prefix('invoice_prefix', 'INV');
         $base = $prefix.'-'.str_replace('-', '', $date).'-';
-        $last = Invoice::query()->where('no_invoice', 'like', $base.'%')->count();
+        $last = Invoice::query()->where('no_invoice', 'like', $base.'%')->lockForUpdate()->count();
 
         do {
             $last++;
@@ -78,7 +79,7 @@ class DocumentNumberService
         $date = $date ?: today()->toDateString();
         $prefix = $this->prefix('prescription_prefix', 'RSP');
         $base = $prefix.'-'.str_replace('-', '', $date).'-';
-        $last = Prescription::query()->where('no_resep', 'like', $base.'%')->count();
+        $last = Prescription::query()->where('no_resep', 'like', $base.'%')->lockForUpdate()->count();
 
         do {
             $last++;
@@ -93,7 +94,7 @@ class DocumentNumberService
         $date = $date ?: today()->toDateString();
         $prefix = $type === 'lab' ? 'LAB' : 'RAD';
         $base = $prefix.'-'.str_replace('-', '', $date).'-';
-        $last = SupportingRequest::query()->where('no_permintaan', 'like', $base.'%')->count();
+        $last = SupportingRequest::query()->where('no_permintaan', 'like', $base.'%')->lockForUpdate()->count();
 
         do {
             $last++;
@@ -107,7 +108,7 @@ class DocumentNumberService
     {
         $date = $date ?: today()->toDateString();
         $base = 'PAY-'.str_replace('-', '', $date).'-';
-        $last = Payment::query()->where('no_payment', 'like', $base.'%')->count();
+        $last = Payment::query()->where('no_payment', 'like', $base.'%')->lockForUpdate()->count();
 
         do {
             $last++;

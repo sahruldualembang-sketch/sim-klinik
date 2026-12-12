@@ -9,8 +9,10 @@
 
     <x-page-header title="Laporan Operasional" :subtitle="$from->locale('id')->translatedFormat('j M Y').' – '.$to->locale('id')->translatedFormat('j M Y')">
         <x-slot name="actions">
-            <a href="{{ route('reports.pdf', request()->query()) }}" class="btn-secondary"><x-icon name="download" class="h-4 w-4" /> PDF</a>
-            <a href="{{ route('reports.excel', request()->query()) }}" class="btn-primary"><x-icon name="download" class="h-4 w-4" /> Excel</a>
+            @can('reports.export')
+                <a href="{{ route('reports.pdf', request()->query()) }}" class="btn-secondary"><x-icon name="download" class="h-4 w-4" /> PDF</a>
+                <a href="{{ route('reports.excel', request()->query()) }}" class="btn-primary"><x-icon name="download" class="h-4 w-4" /> Excel</a>
+            @endcan
         </x-slot>
     </x-page-header>
 

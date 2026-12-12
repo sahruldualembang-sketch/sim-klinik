@@ -251,15 +251,18 @@ class PrescriptionIterationTest extends TestCase
 
         // Isi tampilan PDF: iterasi + QR base64 + teks verifikasi.
         $verifyUrl = URL::signedRoute('prescriptions.verify', ['prescription' => $prescription]);
+        $qrFormat = extension_loaded('imagick') ? 'png' : 'svg';
+        $qrMime = $qrFormat === 'png' ? 'image/png' : 'image/svg+xml';
         $html = view('prescriptions.pdf', [
             'prescription' => $prescription,
             'clinic' => setting(),
             'verifyUrl' => $verifyUrl,
-            'qrCode' => base64_encode((string) QrCode::format('png')->size(120)->generate($verifyUrl)),
+            'qrMime' => $qrMime,
+            'qrCode' => base64_encode((string) QrCode::format($qrFormat)->size(120)->generate($verifyUrl)),
         ])->render();
 
         $this->assertStringContainsString('Boleh diulang ×2', $html);
-        $this->assertStringContainsString('data:image/png;base64,', $html);
+        $this->assertStringContainsString("data:{$qrMime};base64,", $html);
         $this->assertStringContainsString('Pindai untuk verifikasi keaslian resep', $html);
     }
 }

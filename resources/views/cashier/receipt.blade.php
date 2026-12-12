@@ -109,7 +109,7 @@
                 </td>
                 <td style="width: 45%; text-align: center;">
                     <div class="muted">{{ $clinic->name ?? 'Klinik' }}, {{ $invoice->paid_at?->locale('id')->translatedFormat('j F Y') ?? $invoice->created_at->locale('id')->translatedFormat('j F Y') }}</div>
-                    <div style="border-top: 1px solid #b9bdcc; margin-top: 30px; padding-top: 4px; font-weight: bold;">{{ $invoice->payments->first()->cashier->name ?? $invoice->creator->name ?? 'Kasir' }}</div>
+                    <div style="border-top: 1px solid #b9bdcc; margin-top: 30px; padding-top: 4px; font-weight: bold;">{{ $invoice->payments->first()?->cashier?->name ?? $invoice->creator?->name ?? 'Kasir' }}</div>
                     <div class="muted">Kasir</div>
                 </td>
             </tr>

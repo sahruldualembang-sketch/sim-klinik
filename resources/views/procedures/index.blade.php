@@ -3,7 +3,9 @@
 
     <x-page-header title="Pemeriksaan & Tindakan" subtitle="Catat tindakan medis pasien berdasarkan master tarif klinik.">
         <x-slot name="actions">
-            <a href="{{ route('medical-records.index') }}" class="btn-secondary"><x-icon name="clipboard" class="h-4 w-4" /> Rekam Medis</a>
+            @can('medical-records.view')
+                <a href="{{ route('medical-records.index') }}" class="btn-secondary"><x-icon name="clipboard" class="h-4 w-4" /> Rekam Medis</a>
+            @endcan
         </x-slot>
     </x-page-header>
 

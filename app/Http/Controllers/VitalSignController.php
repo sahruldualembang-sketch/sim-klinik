@@ -5,15 +5,19 @@ namespace App\Http\Controllers;
 use App\Http\Requests\VitalSignRequest;
 use App\Models\Visit;
 use App\Models\VitalSign;
+use App\Support\DoctorDataScope;
 use Illuminate\Http\Request;
 
 class VitalSignController extends Controller
 {
+    use DoctorDataScope;
+
     public function create(Visit $visit)
     {
         $this->authorize('create', \App\Models\VitalSign::class);
+        $this->ensureDoctorOwns($visit);
 
-        if (in_array($visit->status, [Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
+        if (in_array($visit->status, [Visit::STATUS_BAYAR, Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
             return back()->with('error', 'Kunjungan sudah ditutup. Tanda vital tidak dapat ditambahkan.');
         }
 
@@ -26,8 +30,9 @@ class VitalSignController extends Controller
     public function store(VitalSignRequest $request, Visit $visit)
     {
         $this->authorize('create', VitalSign::class);
+        $this->ensureDoctorOwns($visit);
 
-        if (in_array($visit->status, [Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
+        if (in_array($visit->status, [Visit::STATUS_BAYAR, Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
             return back()->with('error', 'Kunjungan sudah ditutup. Tanda vital tidak dapat ditambahkan.');
         }
 
