@@ -51,11 +51,10 @@
 
                     <div class="card card-pad">
                         <h2 class="text-[13.5px] font-extrabold text-ink">Format penomoran</h2>
-                        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div><label class="label">No. RM</label><input type="text" name="rm_prefix" value="{{ old('rm_prefix', $settings->rm_prefix) }}" class="input" required></div>
                             <div><label class="label">Invoice</label><input type="text" name="invoice_prefix" value="{{ old('invoice_prefix', $settings->invoice_prefix) }}" class="input" required></div>
                             <div><label class="label">Resep</label><input type="text" name="prescription_prefix" value="{{ old('prescription_prefix', $settings->prescription_prefix) }}" class="input" required></div>
-                            <div><label class="label">Antrean</label><input type="text" name="queue_prefix" value="{{ old('queue_prefix', $settings->queue_prefix) }}" class="input" required maxlength="4"></div>
                         </div>
                         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>

@@ -8,9 +8,11 @@ use App\Models\Polyclinic;
 use App\Models\Visit;
 use App\Services\DocumentNumberService;
 use App\Services\QueueService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 class PortalController extends Controller
@@ -162,24 +164,46 @@ class PortalController extends Controller
 
         $visit->load(['patient', 'polyclinic', 'doctor.user']);
 
-        return redirect()->route('portal.confirmation')->with('portal_reservation', [
+        $request->session()->put('portal_reservation', [
             'queue_code' => $visit->queue_code,
             'no_kunjungan' => $visit->no_kunjungan,
             'patient_name' => $data['name'],
             'polyclinic' => $visit->polyclinic->name,
             'doctor' => $visit->doctor->user?->name ?? '-',
             'visit_date' => $visit->visit_date->locale('id')->translatedFormat('l, j F Y'),
+            'ticket_url' => URL::signedRoute('portal.ticket', ['visit' => $visit, 'nama' => $data['name']]),
         ]);
+
+        return redirect()->route('portal.confirmation');
     }
 
-    public function confirmation()
+    public function confirmation(Request $request)
     {
-        $reservation = session('portal_reservation');
+        $reservation = $request->session()->get('portal_reservation');
 
         if (! $reservation) {
             return redirect()->route('portal.create');
         }
 
         return view('portal.confirmation', compact('reservation'));
+    }
+
+    public function ticket(Request $request, Visit $visit)
+    {
+        if ($visit->status === Visit::STATUS_BATAL) {
+            abort(404);
+        }
+
+        $visit->load(['polyclinic', 'doctor.user']);
+        $patientName = trim((string) $request->query('nama', '')) ?: 'Pasien';
+
+        $pdf = Pdf::loadView('registrations.ticket-pdf', [
+            'visit' => $visit,
+            'clinic' => setting(),
+            'patientName' => $patientName,
+            'isPortal' => true,
+        ])->setPaper('a6');
+
+        return $pdf->download("bukti-antrean-{$visit->queue_code}.pdf");
     }
 }

@@ -82,14 +82,6 @@
                         <label for="icd10_code" class="label">Kode ICD-10 <span class="font-medium text-faint">(opsional)</span></label>
                         <input id="icd10_code" name="icd10_code" value="{{ old('icd10_code', $record->icd10_code ?? '') }}" class="input" placeholder="Contoh: J06.9">
                     </div>
-                    <div class="sm:col-span-2">
-                        <label for="physical_exam" class="label">Pemeriksaan fisik lengkap</label>
-                        <textarea id="physical_exam" name="physical_exam" rows="2" class="input">{{ old('physical_exam', $record->physical_exam ?? '') }}</textarea>
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label for="disease_history" class="label">Riwayat penyakit</label>
-                        <textarea id="disease_history" name="disease_history" rows="2" class="input">{{ old('disease_history', $record->disease_history ?? '') }}</textarea>
-                    </div>
                     <div>
                         <label for="follow_up_date" class="label">Jadwal kontrol</label>
                         @php $minFollowUp = $record?->follow_up_date?->isPast() ? null : today()->toDateString(); @endphp

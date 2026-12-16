@@ -24,7 +24,7 @@ class ClinicSettingRequest extends FormRequest
             'rm_prefix' => ['required', 'string', 'max:12', 'alpha_dash'],
             'invoice_prefix' => ['required', 'string', 'max:12', 'alpha_dash'],
             'prescription_prefix' => ['required', 'string', 'max:12', 'alpha_dash'],
-            'queue_prefix' => ['required', 'string', 'max:4', 'alpha'],
+            'queue_prefix' => ['nullable', 'string', 'max:4', 'alpha'],
             'announce_template' => ['nullable', 'string', 'max:300'],
             'announce_test_text' => ['nullable', 'string', 'max:300'],
             'announce_doctor' => ['sometimes', 'boolean'],

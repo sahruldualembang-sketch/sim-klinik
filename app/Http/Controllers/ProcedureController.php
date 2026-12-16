@@ -57,7 +57,7 @@ class ProcedureController extends Controller
 
         $visit->load(['patient', 'polyclinic', 'doctor.user', 'latestVitalSign', 'invoice', 'procedures.service', 'procedures.performer']);
 
-        $services = Service::query()->active()->whereIn('category', ['tindakan', 'konsultasi'])->get();
+        $services = Service::query()->active()->where('category', 'tindakan')->get();
 
         return view('procedures.manage', compact('visit', 'services'));
     }
@@ -76,7 +76,7 @@ class ProcedureController extends Controller
         }
 
         $data = $request->validate([
-            'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)->whereIn('category', ['tindakan', 'konsultasi'])],
+            'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)->where('category', 'tindakan')],
             'qty' => ['required', 'integer', 'between:1,50'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);

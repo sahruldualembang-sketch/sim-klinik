@@ -42,6 +42,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('pendaftaran', [RegistrationController::class, 'index'])->middleware('can:registrations.view')->name('registrations.index');
     Route::get('pendaftaran/baru', [RegistrationController::class, 'create'])->middleware('can:registrations.create')->name('registrations.create');
     Route::post('pendaftaran', [RegistrationController::class, 'store'])->middleware('can:registrations.create')->name('registrations.store');
+    Route::get('pendaftaran/{visit}/karcis', [RegistrationController::class, 'ticket'])->middleware('can:registrations.view')->name('registrations.ticket');
 
     Route::get('antrean', [QueueController::class, 'index'])->middleware('can:queues.view')->name('queues.index');
     Route::post('antrean/berikutnya', [QueueController::class, 'callNext'])->middleware('can:queues.manage')->name('queues.call-next');

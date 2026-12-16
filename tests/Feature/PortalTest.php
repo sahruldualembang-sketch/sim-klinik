@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\Doctor;
 use App\Models\DoctorScheduleOverride;
 use App\Models\Patient;
+use App\Models\User;
 use App\Models\Visit;
 use Carbon\Carbon;
 use Database\Seeders\ClinicMasterSeeder;
 use Database\Seeders\ClinicSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 /**
@@ -63,6 +65,12 @@ class PortalTest extends TestCase
         $response = $this->followingRedirects()->post('/reservasi', $this->payload());
 
         $response->assertOk()->assertSee('Reservasi Berhasil')->assertSee('A-001');
+
+        // Refresh halaman konfirmasi tetap menampilkan nomor antrean (tidak pindah ke form).
+        $this->get(route('portal.confirmation'))
+            ->assertOk()
+            ->assertSee('Reservasi Berhasil')
+            ->assertSee('A-001');
 
         $visit = Visit::query()->whereDate('visit_date', today())->firstOrFail();
         $this->assertSame('menunggu', $visit->status);
@@ -191,5 +199,30 @@ class PortalTest extends TestCase
     public function test_konfirmasi_tanpa_session_redirect_ke_form(): void
     {
         $this->get('/reservasi/konfirmasi')->assertRedirect(route('portal.create'));
+    }
+
+    public function test_bukti_antrean_pdf_portal_dan_karcis_loket_dapat_diunduh(): void
+    {
+        $this->followingRedirects()->post('/reservasi', $this->payload())->assertOk()->assertSee('Unduh Bukti Antrean (PDF)');
+
+        $visit = Visit::query()->latest('id')->firstOrFail();
+
+        // Unsigned URL ke bukti portal harus ditolak 403.
+        $this->get(route('portal.ticket', $visit))->assertForbidden();
+
+        // Signed URL ke bukti portal mengunduh PDF valid.
+        $signed = URL::signedRoute('portal.ticket', ['visit' => $visit, 'nama' => 'Pasien Portal']);
+        $this->get($signed)
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertSee('%PDF-', false);
+
+        // Petugas pendaftaran dapat mencetak karcis loket.
+        $pendaftaran = User::query()->where('email', 'pendaftaran@klinik.test')->firstOrFail();
+        $this->actingAs($pendaftaran)
+            ->get(route('registrations.ticket', $visit))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertSee('%PDF-', false);
     }
 }

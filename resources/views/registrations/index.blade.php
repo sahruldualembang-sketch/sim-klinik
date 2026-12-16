@@ -115,6 +115,9 @@
                                 <td><x-badge :status="$visit->status" /></td>
                                 <td class="text-right">
                                     <div class="flex justify-end gap-1">
+                                        @if ($visit->status !== \App\Models\Visit::STATUS_BATAL)
+                                            <a href="{{ route('registrations.ticket', $visit) }}" class="btn-soft btn-sm" title="Cetak karcis antrean untuk pasien">Karcis</a>
+                                        @endif
                                         @can('medical-records.view')
                                             <a href="{{ route('medical-records.show', $visit) }}" class="btn-ghost btn-sm">Rekam</a>
                                         @endcan

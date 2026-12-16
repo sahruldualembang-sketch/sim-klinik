@@ -60,7 +60,11 @@ class VitalSignController extends Controller
             ->withProperties(['visit' => $visit->no_kunjungan, 'bmi' => $bmi])
             ->log('Mencatat tanda vital pasien');
 
-        return redirect()->route('medical-records.show', $visit)
+        $targetRoute = $request->user()->can('queues.view')
+            ? route('queues.index')
+            : route('medical-records.show', $visit);
+
+        return redirect($targetRoute)
             ->with('success', 'Tanda vital berhasil dicatat. Pasien siap menunggu konsultasi dokter.');
     }
 }

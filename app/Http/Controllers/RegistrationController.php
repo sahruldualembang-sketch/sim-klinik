@@ -9,6 +9,7 @@ use App\Models\Polyclinic;
 use App\Models\Visit;
 use App\Services\DocumentNumberService;
 use App\Services\QueueService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -161,5 +162,25 @@ class RegistrationController extends Controller
 
         return redirect()->route('registrations.index')
             ->with('success', "Pendaftaran berhasil. {$visit->patient->name} mendapat nomor antrean {$visit->queue_code} ({$polyclinic->name}).");
+    }
+
+    public function ticket(Visit $visit)
+    {
+        $this->authorize('view', $visit);
+
+        if ($visit->status === Visit::STATUS_BATAL) {
+            return back()->with('error', 'Kunjungan yang dibatalkan tidak dapat dicetak karcisnya.');
+        }
+
+        $visit->load(['patient', 'polyclinic', 'doctor.user']);
+
+        $pdf = Pdf::loadView('registrations.ticket-pdf', [
+            'visit' => $visit,
+            'clinic' => setting(),
+            'patientName' => $visit->patient?->name ?? '-',
+            'isPortal' => false,
+        ])->setPaper('a6');
+
+        return $pdf->download("karcis-{$visit->queue_code}.pdf");
     }
 }

@@ -10,3 +10,4 @@ Route::get('reservasi', [PortalController::class, 'create'])->name('portal.creat
 Route::get('reservasi/jadwal', [PortalController::class, 'schedule'])->middleware('throttle:60,1')->name('portal.schedule');
 Route::post('reservasi', [PortalController::class, 'store'])->middleware('throttle:10,1')->name('portal.store');
 Route::get('reservasi/konfirmasi', [PortalController::class, 'confirmation'])->name('portal.confirmation');
+Route::get('reservasi/bukti/{visit}', [PortalController::class, 'ticket'])->middleware(['signed', 'throttle:60,1'])->name('portal.ticket');

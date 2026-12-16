@@ -34,6 +34,12 @@
         </div>
     </dl>
 
-    <a href="{{ route('portal.create') }}" class="btn-primary mt-6 w-full justify-center">Buat Reservasi Lain</a>
-    <p class="mt-3 text-center text-[10.5px] font-medium text-faint">Datanglah 15 menit sebelum jadwal praktik dan lakukan check-in di loket pendaftaran.</p>
+    <div class="mt-6 flex flex-col gap-2">
+        @if (! empty($reservation['ticket_url']))
+            <a href="{{ $reservation['ticket_url'] }}" class="btn-primary w-full justify-center">Unduh Bukti Antrean (PDF)</a>
+        @endif
+        <button type="button" onclick="window.print()" class="btn-secondary w-full justify-center">Cetak / Simpan Halaman</button>
+        <a href="{{ route('portal.create') }}" class="btn-ghost w-full justify-center">Buat Reservasi Lain</a>
+    </div>
+    <p class="mt-3 text-center text-[10.5px] font-medium text-faint">Simpan bukti PDF atau screenshot layar ini. Datanglah 15 menit sebelum jadwal praktik dan lakukan check-in di loket pendaftaran.</p>
 </x-guest-layout>
