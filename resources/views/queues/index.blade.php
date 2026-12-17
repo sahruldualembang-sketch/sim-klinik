@@ -204,6 +204,7 @@
         @endif
     </div>
     @push('scripts')
+    @include('partials.announce-script')
     <script>
         // Bunyi singkat saat operator menekan tombol Panggil (user gesture,
         // jadi AudioContext diizinkan browser). Tidak mengubah logika antrean.

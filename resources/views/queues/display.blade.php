@@ -159,12 +159,11 @@
     </div>
 
     {{--
-        Layar ini hanya menampilkan antrean. Suara pengumuman TIDAK lagi
-        diputar browser: browser memblokir audio tanpa klik pengguna
-        (autoplay policy), dan layar TV tidak pernah diklik siapa pun.
-        Suara sekarang diputar oleh server ke speaker perangkat ini —
-        lihat App\Services\AnnouncementService.
+        Layar antrean mengikuti pengaturan suara dari Pengaturan Klinik
+        (announce_sound_enabled & announce_template), tanpa tombol tambahan
+        di layar.
     --}}
+    @include('partials.announce-script')
     <script>
         function updateClock() {
             const now = new Date();
@@ -177,6 +176,7 @@
         // Halaman tidak perlu dimuat ulang untuk memperbarui nomor.
         const DATA_URL = @json(route('queues.display.data'));
         let called = @json($calledData);
+        let lastCallKey = called ? (called.id + '|' + (called.called_at || '')) : null;
 
         // Kedua blok (kartu panggilan & keadaan kosong) sudah dirender server,
         // jadi di sini cukup menyalakan yang sesuai dan mengganti teksnya.
@@ -285,6 +285,14 @@
                 const data = await res.json();
 
                 called = data.called;
+                const nextCallKey = called ? (called.id + '|' + (called.called_at || '')) : null;
+
+                if (nextCallKey && nextCallKey !== lastCallKey && data.announce_sound_enabled && called.announcement) {
+                    if (typeof window.simKlinikAnnounce === 'function') {
+                        window.simKlinikAnnounce(called.announcement);
+                    }
+                }
+                lastCallKey = nextCallKey;
 
                 renderCalled(called);
                 renderGroups(data.groups, called);

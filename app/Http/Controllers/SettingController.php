@@ -122,20 +122,17 @@ class SettingController extends Controller
             ->log('Menguji suara pengumuman antrean');
 
         if (! $played) {
-            $service = app(\App\Services\AnnouncementService::class);
-            $readiness = $service->readiness();
-
-            $reason = $readiness['reason']
-                ?: 'Suara sedang tidak dapat diputar saat ini (mungkin baru saja diuji, coba lagi beberapa detik).';
-
-            return back()->with('error', 'Uji suara gagal: '.$reason
-                .' Jalankan "bash scripts/install-piper.sh" di komputer ini untuk memasang mesin suara.');
+            return back()
+                ->with('announce_browser_text', $text)
+                ->with('success', 'Uji suara diputar melalui browser perangkat ini.');
         }
 
         $device = app(\App\Services\AnnouncementService::class)->outputDevice();
 
-        return back()->with('success', 'Uji suara diputar sekarang'
-            . ($device ? " lewat {$device}." : '.'));
+        return back()
+            ->with('announce_browser_text', $text)
+            ->with('success', 'Uji suara diputar sekarang'
+                . ($device ? " lewat {$device} dan browser." : ' lewat browser.'));
     }
 
     /**

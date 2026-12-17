@@ -112,9 +112,8 @@
                     <div class="card card-pad">
                         <h2 class="text-[13.5px] font-extrabold text-ink">Suara pengumuman</h2>
                         <p class="mt-1 text-[10.5px] font-medium text-muted">
-                            Suara diputar oleh komputer ini ke perangkat audio yang sedang aktif —
-                            TV bila tersambung lewat HDMI, kalau tidak speaker komputer.
-                            Layar antrean sendiri tidak memutar suara.
+                            Suara pengumuman dibacakan otomatis oleh browser pada layar antrean maupun perangkat petugas
+                            (dan juga lewat speaker server lokal bila mesin suara terpasang).
                         </p>
 
                         <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-[#f8f9fd] px-4 py-3">
@@ -135,20 +134,14 @@
                         </div>
 
                         @if (! ($announceReadiness['ready'] ?? true))
-                            <div class="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
-                                <p class="text-[11px] font-bold text-amber-900">
-                                    Mesin suara belum terpasang di komputer ini
+                            <div class="mt-3 rounded-xl border border-slate-200 bg-[#f8f9fd] px-4 py-3">
+                                <p class="text-[11px] font-bold text-ink">
+                                    Mode suara browser aktif (hosting / VPS)
                                 </p>
-                                <p class="mt-1 text-[10px] font-medium leading-relaxed text-amber-800">
-                                    {{ $announceReadiness['reason'] }}
+                                <p class="mt-1 text-[10px] font-medium leading-relaxed text-muted">
+                                    Mesin suara lokal server tidak terpasang, sehingga suara diputar langsung melalui browser perangkat yang membuka SIM-Klinik.
+                                    Pastikan izin suara (Sound) pada browser diizinkan untuk situs ini.
                                 </p>
-                                <p class="mt-2 text-[10px] font-medium leading-relaxed text-amber-800">
-                                    Panggilan antrean tetap berjalan normal, hanya suaranya yang tidak
-                                    berbunyi. Pasang sekali dengan perintah berikut di komputer ini:
-                                </p>
-                                <code class="mt-2 block rounded-lg bg-white/70 px-3 py-2 text-[10px] font-semibold text-amber-900">
-                                    bash scripts/install-piper.sh
-                                </code>
                             </div>
                         @endif
 
@@ -545,4 +538,8 @@
     <form id="announce-toggle-form" method="POST" action="{{ route('settings.announce.toggle') }}" class="hidden">
         @csrf
     </form>
+
+    @push('scripts')
+        @include('partials.announce-script')
+    @endpush
 </x-app-layout>

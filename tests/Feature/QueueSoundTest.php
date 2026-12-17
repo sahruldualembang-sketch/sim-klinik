@@ -84,26 +84,23 @@ class QueueSoundTest extends TestCase
         SettingCache::forget();
     }
 
-    public function test_layar_tv_bersih_dari_semua_kontrol_dan_logika_suara(): void
+    public function test_layar_tv_memiliki_suara_browser_tanpa_tombol_tambahan(): void
     {
         $response = $this->get(route('queues.display'));
 
         $response->assertOk();
 
-        // Tidak ada tombol apa pun terkait suara di layar.
+        // Tidak ada tombol tambahan terkait suara di layar (kontrol lewat Pengaturan Klinik).
         $response->assertDontSee('Aktifkan Suara');
         $response->assertDontSee('Uji Suara');
         $response->assertDontSee('audio-unlock', false);
-        $response->assertDontSee('unlockOnce', false);
         $response->assertDontSee('sound-toggle', false);
         $response->assertDontSee('sound-test', false);
 
-        // Tidak ada logika pemutaran suara di browser sama sekali.
-        $response->assertDontSee('speechSynthesis', false);
-        $response->assertDontSee('SpeechSynthesisUtterance', false);
-        $response->assertDontSee('SOUND_ENABLED', false);
-        $response->assertDontSee('announce_test_token', false);
-        $response->assertDontSee('localStorage', false);
+        // Suara browser tersedia dan mengikuti data dari Pengaturan Klinik.
+        $response->assertSee('simKlinikAnnounce', false);
+        $response->assertSee('speechSynthesis', false);
+        $response->assertSee('announce_sound_enabled', false);
     }
 
     public function test_layar_tv_tetap_memperbarui_tampilan_tanpa_reload(): void
@@ -127,7 +124,8 @@ class QueueSoundTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('queues.call-next'))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('announce_browser_text');
 
         Process::assertRan(function ($process) {
             $command = is_array($process->command) ? implode(' ', $process->command) : $process->command;
@@ -148,7 +146,8 @@ class QueueSoundTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('queues.call-next'))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionMissing('announce_browser_text');
 
         // Antrean tetap terpanggil, hanya suaranya yang tidak diputar.
         $this->assertDatabaseHas('visits', [
@@ -286,9 +285,10 @@ class QueueSoundTest extends TestCase
         $this->assertSame(2, $groups[0]['count']);
         $this->assertContains($called->queue_code, $groups[0]['codes']);
 
-        // Endpoint layar tidak lagi membawa data suara.
+        // Endpoint layar mengirim status suara & kalimat pengumuman dari Pengaturan Klinik.
+        $response->assertJsonPath('announce_sound_enabled', true);
+        $this->assertNotEmpty($response->json('called.announcement'));
         $response->assertJsonMissingPath('announce_test_token');
-        $response->assertJsonMissingPath('announce_sound_enabled');
     }
 
     public function test_endpoint_data_layar_tanpa_antrean_mengirim_daftar_kosong(): void
@@ -341,7 +341,7 @@ class QueueSoundTest extends TestCase
      * sintesis gagal di latar belakang, tetapi speak() tetap melapor true
      * sehingga Pengaturan menampilkan "diputar" tanpa ada suara sama sekali.
      */
-    public function test_uji_suara_melaporkan_gagal_bila_mesin_suara_belum_terpasang(): void
+    public function test_uji_suara_tetap_berjalan_lewat_browser_bila_mesin_suara_server_belum_terpasang(): void
     {
         Process::fake([
             // Pemeriksaan kesiapan gagal...
@@ -356,7 +356,8 @@ class QueueSoundTest extends TestCase
         $this->actingAs($this->admin())
             ->post(route('settings.announce.test'))
             ->assertRedirect()
-            ->assertSessionHas('error');
+            ->assertSessionHas('success')
+            ->assertSessionHas('announce_browser_text');
 
         Process::assertNotRan(fn ($process) => str_contains(
             is_array($process->command) ? implode(' ', $process->command) : $process->command,

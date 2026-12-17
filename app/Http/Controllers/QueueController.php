@@ -161,12 +161,18 @@ class QueueController extends Controller
             ->get();
 
         return response()->json([
+            'announce_sound_enabled' => (bool) setting('announce_sound_enabled', true),
             'called' => $called ? [
                 'id' => $called->id,
                 'code' => $called->queue_code,
                 'poly' => $called->polyclinic?->name,
                 'doctor' => $called->doctor?->user?->name,
                 'called_at' => $called->called_at?->toISOString(),
+                'announcement' => announce_text(
+                    $called->queue_code,
+                    $called->polyclinic?->name,
+                    $called->doctor?->user?->name,
+                ),
             ] : null,
             // Daftar antrean per poli. Tanpa ini, daftar di layar TV hanya
             // berubah saat halaman dimuat ulang.
@@ -238,9 +244,11 @@ class QueueController extends Controller
         }
 
         $this->notifyCalled($next);
-        $this->announceCalled($next);
+        $browserText = $this->announceCalled($next);
 
-        return back()->with('success', "Antrean berikutnya {$next->queue_code} dipanggil.");
+        $redirect = back()->with('success', "Antrean berikutnya {$next->queue_code} dipanggil.");
+
+        return $browserText ? $redirect->with('announce_browser_text', $browserText) : $redirect;
     }
 
     public function call(Visit $visit)
@@ -259,9 +267,11 @@ class QueueController extends Controller
             ]);
 
             $this->notifyCalled($visit);
-            $this->announceCalled($visit);
+            $browserText = $this->announceCalled($visit);
 
-            return back()->with('success', "Antrean {$visit->queue_code} dipanggil.");
+            $redirect = back()->with('success', "Antrean {$visit->queue_code} dipanggil.");
+
+            return $browserText ? $redirect->with('announce_browser_text', $browserText) : $redirect;
         }
 
         return back()->with('error', 'Hanya pasien berstatus menunggu yang dapat dipanggil.');
@@ -311,8 +321,9 @@ class QueueController extends Controller
         ]);
 
         // Memanggil ulang lewat perubahan status juga harus terdengar.
+        $browserText = null;
         if ($target === Visit::STATUS_DIPANGGIL) {
-            $this->announceCalled($visit->refresh());
+            $browserText = $this->announceCalled($visit->refresh());
         }
 
         activity('antrean')
@@ -321,7 +332,9 @@ class QueueController extends Controller
             ->withProperties(['status' => $target])
             ->log('Perubahan status antrean menjadi '.($visit->status_label));
 
-        return back()->with('success', "Status antrean {$visit->queue_code} diperbarui menjadi {$visit->status_label}.");
+        $redirect = back()->with('success', "Status antrean {$visit->queue_code} diperbarui menjadi {$visit->status_label}.");
+
+        return $browserText ? $redirect->with('announce_browser_text', $browserText) : $redirect;
     }
 
     /**
@@ -346,13 +359,24 @@ class QueueController extends Controller
      *
      * Kegagalan audio tidak boleh menggagalkan pemanggilan antrean.
      */
-    protected function announceCalled(Visit $visit): void
+    protected function announceCalled(Visit $visit): ?string
     {
+        $visit->loadMissing(['polyclinic', 'doctor.user']);
+
+        if (! (bool) setting('announce_sound_enabled', true)) {
+            return null;
+        }
+
         try {
-            $visit->loadMissing(['polyclinic', 'doctor.user']);
             app(AnnouncementService::class)->announceVisit($visit);
         } catch (Throwable $e) {
             report($e);
         }
+
+        return announce_text(
+            $visit->queue_code,
+            $visit->polyclinic?->name,
+            $visit->doctor?->user?->name,
+        );
     }
 }
