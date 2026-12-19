@@ -326,6 +326,13 @@ class QueueController extends Controller
             $browserText = $this->announceCalled($visit->refresh());
         }
 
+        // Sinkronkan status rujukan internal jika kunjungan tujuan selesai/dibatalkan.
+        if (in_array($target, [Visit::STATUS_SELESAI, Visit::STATUS_BATAL], true)) {
+            \App\Models\Referral::query()
+                ->where('target_visit_id', $visit->id)
+                ->update(['status' => $target]);
+        }
+
         activity('antrean')
             ->performedOn($visit)
             ->causedBy($request->user())

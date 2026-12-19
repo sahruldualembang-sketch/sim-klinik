@@ -73,6 +73,7 @@
                                     <input id="logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="sr-only" onchange="document.getElementById('logo-name').textContent = this.files[0]?.name || 'Pilih file logo…'">
                                 </label>
                                 <p class="mt-1 text-[9.5px] font-medium text-faint">PNG/JPG/WebP, maks. 1 MB.</p>
+                                @error('logo') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
                             </div>
                         </div>
                     </div>
@@ -204,6 +205,38 @@
                         <x-icon name="info" class="h-5 w-5 text-white/50" />
                         <p class="mt-2 text-[11px] font-bold">Perubahan berdampak luas</p>
                         <p class="mt-1 text-[10px] font-medium leading-relaxed text-white/50">Perubahan format penomoran hanya berlaku untuk dokumen baru. Dokumen lama tetap menggunakan nomor yang sudah terbit.</p>
+                    </div>
+
+                    <div class="card card-pad" x-data="{ copied: false }">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-[12.5px] font-extrabold text-ink">QR Pendaftaran Online</h3>
+                            <span class="badge bg-primary-50 text-primary-700">Untuk Pasien</span>
+                        </div>
+                        <p class="mt-1 text-[10px] font-medium leading-relaxed text-muted">
+                            Cetak QR ini untuk ditempel di meja pendaftaran atau ruang tunggu agar pasien bisa scan dan mendaftar langsung dari HP.
+                        </p>
+
+                        <div class="mt-3 flex justify-center rounded-xl border border-line bg-white p-3">
+                            <div class="[&>svg]:h-40 [&>svg]:w-40">{!! $portalQrSvg !!}</div>
+                        </div>
+
+                        <div class="mt-3 rounded-lg bg-[#f8f9fd] px-3 py-2 text-[10px] font-medium text-muted break-all">
+                            {{ $portalUrl }}
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <a href="{{ route('settings.portal-qr.pdf') }}" target="_blank" class="btn-primary btn-sm flex-1 justify-center">
+                                <x-icon name="printer" class="h-3.5 w-3.5" /> Print / PDF QR
+                            </a>
+                            <button type="button"
+                                    @click="navigator.clipboard?.writeText(@js($portalUrl)); copied = true; setTimeout(() => copied = false, 2000)"
+                                    class="btn-secondary btn-sm">
+                                <span x-text="copied ? 'Tersalin!' : 'Salin Link'"></span>
+                            </button>
+                            <a href="{{ $portalUrl }}" target="_blank" class="btn-ghost btn-sm">
+                                Buka Halaman
+                            </a>
+                        </div>
                     </div>
                 </aside>
             </form>

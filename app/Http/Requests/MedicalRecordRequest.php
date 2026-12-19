@@ -26,7 +26,7 @@ class MedicalRecordRequest extends FormRequest
             'objective' => ['nullable', 'string', 'max:5000'],
             'assessment' => ['nullable', 'string', 'max:5000'],
             'plan' => ['nullable', 'string', 'max:5000'],
-            'diagnosis' => ['nullable', 'string', 'max:255'],
+            'diagnosis' => ['nullable', 'required_if:status,final', 'string', 'max:255'],
             'icd10_code' => ['nullable', 'string', 'max:12'],
             'physical_exam' => ['nullable', 'string', 'max:5000'],
             'disease_history' => ['nullable', 'string', 'max:5000'],
@@ -34,6 +34,13 @@ class MedicalRecordRequest extends FormRequest
             'follow_up_date' => $followUpRules,
             'status' => ['required', 'in:draft,final'],
             'reason' => ['nullable', 'string', 'min:5', 'max:500'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'diagnosis.required_if' => 'Diagnosis wajib diisi sebelum rekam medis difinalkan.',
         ];
     }
 }

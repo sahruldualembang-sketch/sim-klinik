@@ -19,6 +19,7 @@ class RegistrationRequest extends FormRequest
             'polyclinic_id' => ['required', 'exists:polyclinics,id'],
             'doctor_id' => ['required', 'exists:doctors,id'],
             'visit_type' => ['required', 'in:umum,asuransi,kontrol'],
+            'bpjs_number' => ['nullable', 'string', 'max:30'],
             'complaint' => ['nullable', 'string', 'max:1000'],
 
             'name' => ['required_if:mode,new', 'nullable', 'string', 'max:120'],

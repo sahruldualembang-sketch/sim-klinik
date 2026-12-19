@@ -11,6 +11,7 @@ use App\Http\Controllers\PrescriptionController;
 use App\Http\Controllers\ProcedureController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QueueController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
@@ -42,6 +43,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('pendaftaran', [RegistrationController::class, 'index'])->middleware('can:registrations.view')->name('registrations.index');
     Route::get('pendaftaran/baru', [RegistrationController::class, 'create'])->middleware('can:registrations.create')->name('registrations.create');
     Route::post('pendaftaran', [RegistrationController::class, 'store'])->middleware('can:registrations.create')->name('registrations.store');
+    Route::patch('pendaftaran/{visit}/tujuan', [RegistrationController::class, 'assign'])->middleware('can:registrations.create')->name('registrations.assign');
     Route::get('pendaftaran/{visit}/karcis', [RegistrationController::class, 'ticket'])->middleware('can:registrations.view')->name('registrations.ticket');
 
     Route::get('antrean', [QueueController::class, 'index'])->middleware('can:queues.view')->name('queues.index');
@@ -94,6 +96,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('penunjang/{supporting}/lampiran', [SupportingRequestController::class, 'attachment'])->middleware('can:supporting.view')->name('supporting.attachment');
     Route::patch('penunjang/{supporting}', [SupportingRequestController::class, 'update'])->middleware('can:supporting.verify')->name('supporting.update');
 
+    // Rujukan (internal antar poli & eksternal ke RS lain)
+    Route::get('rujukan', [ReferralController::class, 'index'])->middleware('can:medical-records.view')->name('referrals.index');
+    Route::get('rujukan/baru', [ReferralController::class, 'create'])->middleware('can:medical-records.update')->name('referrals.create');
+    Route::post('rujukan', [ReferralController::class, 'store'])->middleware('can:medical-records.update')->name('referrals.store');
+    Route::get('rujukan/{referral}/pdf', [ReferralController::class, 'pdf'])->middleware('can:medical-records.view')->name('referrals.pdf');
+
     // Kasir
     Route::get('kasir', [CashierController::class, 'index'])->middleware('can:invoices.view')->name('cashier.index');
     Route::get('kasir/{invoice}', [CashierController::class, 'show'])->middleware('can:invoices.view')->name('cashier.show');
@@ -108,6 +116,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Pengaturan klinik & master data
     Route::get('pengaturan', [SettingController::class, 'edit'])->middleware('can:settings.view')->name('settings.edit');
+    Route::get('pengaturan/qr-pendaftaran/pdf', [SettingController::class, 'portalQrPdf'])->middleware('can:settings.view')->name('settings.portal-qr.pdf');
     Route::put('pengaturan', [SettingController::class, 'update'])->middleware('can:settings.manage')->name('settings.update');
     Route::post('pengaturan/uji-suara', [SettingController::class, 'testAnnouncement'])->middleware('can:settings.manage')->name('settings.announce.test');
     Route::post('pengaturan/suara', [SettingController::class, 'toggleAnnouncement'])->middleware('can:settings.manage')->name('settings.announce.toggle');

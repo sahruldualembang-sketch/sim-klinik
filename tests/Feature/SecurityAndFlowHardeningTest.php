@@ -86,7 +86,7 @@ class SecurityAndFlowHardeningTest extends TestCase
             ->get(route('supporting.create', ['type' => "lab';alert(1);//"]))
             ->assertOk()
             ->getContent();
-        $this->assertStringContainsString('x-data="{ type: \'lab\' }"', $supportingHtml);
+        $this->assertStringContainsString("type: 'lab'", $supportingHtml);
         $this->assertStringNotContainsString('alert(1)', $supportingHtml);
 
         $settingsHtml = $this->actingAs($admin)

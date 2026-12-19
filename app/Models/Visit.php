@@ -16,7 +16,7 @@ class Visit extends Model
 
     protected $fillable = [
         'no_kunjungan', 'patient_id', 'polyclinic_id', 'doctor_id', 'visit_date',
-        'queue_number', 'queue_prefix', 'status', 'visit_type', 'complaint',
+        'queue_number', 'queue_prefix', 'status', 'visit_type', 'bpjs_number', 'complaint',
         'check_in_at', 'called_at', 'finished_at', 'created_by', 'notes',
     ];
 
@@ -110,6 +110,11 @@ class Visit extends Model
     public function supportingRequests(): HasMany
     {
         return $this->hasMany(SupportingRequest::class);
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(Referral::class)->latest();
     }
 
     public function invoice(): HasOne

@@ -50,6 +50,12 @@
                 @endif
                 <tr><td>Poli asal</td><td>: {{ $visit->polyclinic->name ?? '-' }}</td></tr>
                 <tr><td>Tanggal kunjungan</td><td>: {{ $visit->visit_date?->locale('id')->translatedFormat('j F Y') }}</td></tr>
+                @if (! empty($referral?->reason))
+                    <tr><td>Alasan rujukan</td><td>: {{ $referral->reason }}</td></tr>
+                @endif
+                @if (! empty($referral?->clinical_summary))
+                    <tr><td>Ringkasan klinis</td><td>: {{ $referral->clinical_summary }}</td></tr>
+                @endif
             </table>
 
             <p>Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.</p>

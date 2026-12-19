@@ -225,4 +225,151 @@ class PortalTest extends TestCase
             ->assertHeader('content-type', 'application/pdf')
             ->assertSee('%PDF-', false);
     }
+
+    public function test_pengaturan_menampilkan_qr_pendaftaran_online_dan_pdf_poster(): void
+    {
+        $admin = User::query()->where('email', 'admin@klinik.test')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('settings.edit'))
+            ->assertOk()
+            ->assertSee('QR Pendaftaran Online')
+            ->assertSee(route('portal.create'), false)
+            ->assertSee(route('settings.portal-qr.pdf'), false)
+            ->assertSee('<svg', false);
+
+        $this->actingAs($admin)
+            ->get(route('settings.portal-qr.pdf'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertSee('%PDF-', false);
+
+        $dokter = User::query()->where('email', 'dokter@klinik.test')->firstOrFail();
+        $this->actingAs($dokter)
+            ->get(route('settings.portal-qr.pdf'))
+            ->assertForbidden();
+    }
+
+    public function test_reservasi_mendukung_belum_tahu_dan_status_bpjs(): void
+    {
+        $this->get(route('portal.create'))
+            ->assertOk()
+            ->assertSee('Belum Tahu (Pilihkan Poli)')
+            ->assertSee('Belum Tahu (Pilihkan Dokter)')
+            ->assertSee('Apakah Anda terdaftar BPJS?')
+            ->assertSee('Nomor BPJS');
+
+        // Jika memilih terdaftar BPJS tanpa nomor BPJS, wajib ditolak.
+        $this->post('/reservasi', $this->payload([
+            'polyclinic_id' => 'belum_tahu',
+            'doctor_id' => 'belum_tahu',
+            'is_bpjs' => '1',
+            'bpjs_number' => '',
+        ]))->assertSessionHasErrors('bpjs_number');
+
+        // Keluhan wajib diisi (tidak boleh kosong).
+        $this->post('/reservasi', $this->payload([
+            'complaint' => '',
+        ]))->assertSessionHasErrors('complaint');
+
+        // Jika memilih Belum Tahu dan mengisi nomor BPJS, berhasil tersimpan.
+        $this->followingRedirects()
+            ->post('/reservasi', $this->payload([
+                'polyclinic_id' => 'belum_tahu',
+                'doctor_id' => 'belum_tahu',
+                'is_bpjs' => '1',
+                'bpjs_number' => '0001234567890',
+            ]))
+            ->assertOk()
+            ->assertSee('BPJS')
+            ->assertSee('0001234567890')
+            ->assertSee('Pantau Antrean Real-Time');
+
+        $visit = Visit::query()->latest('id')->firstOrFail();
+        $this->assertSame('asuransi', $visit->visit_type);
+        $this->assertSame('0001234567890', $visit->bpjs_number);
+        $this->assertSame('0001234567890', $visit->patient->bpjs_number);
+        $this->assertSame('UMU', $visit->polyclinic->code);
+        $this->assertStringContainsString('Belum tahu', (string) $visit->notes);
+    }
+
+    public function test_status_antrean_realtime_dan_penugasan_poli_dokter_oleh_cs(): void
+    {
+        $doctor = $this->doctor();
+        $patient1 = Patient::query()->create([
+            'no_rm' => 'RM-RT-001', 'nik' => '3171000000000801', 'name' => 'Pasien Satu',
+            'birth_date' => '1990-01-01', 'gender' => 'L', 'phone' => '081200000801', 'is_active' => true,
+        ]);
+        $first = Visit::query()->create([
+            'no_kunjungan' => 'KUN-RT-0001', 'patient_id' => $patient1->id,
+            'polyclinic_id' => $doctor->polyclinic_id, 'doctor_id' => $doctor->id,
+            'visit_date' => today()->toDateString(), 'queue_number' => 1, 'queue_prefix' => 'A',
+            'status' => Visit::STATUS_DIPANGGIL, 'called_at' => now(), 'visit_type' => 'umum',
+        ]);
+
+        // Pasien kedua mendaftar online.
+        $this->post('/reservasi', $this->payload([
+            'polyclinic_id' => 'belum_tahu',
+            'doctor_id' => 'belum_tahu',
+            'phone' => '081200000802',
+            'nik' => '3171000000000802',
+        ]))->assertRedirect(route('portal.confirmation'));
+
+        $second = Visit::query()->latest('id')->firstOrFail();
+
+        // Unsigned status URL ditolak 403.
+        $this->get(route('portal.status', $second))->assertForbidden();
+
+        // Signed status URL mengembalikan antrean sedang dipanggil & sisa antrean di depan.
+        $signedStatus = URL::signedRoute('portal.status', ['visit' => $second]);
+        $this->getJson($signedStatus)
+            ->assertOk()
+            ->assertJsonPath('my_queue_code', $second->queue_code)
+            ->assertJsonPath('current_called_code', $first->queue_code)
+            ->assertJsonPath('ahead_count', 0)
+            ->assertJsonPath('my_status', Visit::STATUS_MENUNGGU);
+
+        // Petugas pendaftaran/CS memindahkan poli & dokter (mis. ke Poli Gigi).
+        $gigiDoctor = Doctor::query()
+            ->whereHas('polyclinic', fn ($q) => $q->where('code', 'GIG'))
+            ->firstOrFail();
+        $pendaftaran = User::query()->where('email', 'pendaftaran@klinik.test')->firstOrFail();
+
+        $this->actingAs($pendaftaran)
+            ->patch(route('registrations.assign', $second), [
+                'polyclinic_id' => $gigiDoctor->polyclinic_id,
+                'doctor_id' => $gigiDoctor->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $second->refresh();
+        $this->assertSame($gigiDoctor->polyclinic_id, $second->polyclinic_id);
+        $this->assertSame($gigiDoctor->id, $second->doctor_id);
+        $this->assertStringStartsWith('B-', $second->queue_code);
+
+        // Jika pasien kembali ke halaman /reservasi, antrean aktif tetap muncul agar bisa dibuka lagi.
+        $this->get(route('portal.create'))
+            ->assertOk()
+            ->assertSee('Reservasi Aktif Anda')
+            ->assertSee('Lihat Antrean Saya')
+            ->assertSee(route('portal.confirmation'), false);
+
+        // Lintas perangkat (session kosong): pasien bisa cek antrean memakai No. HP + tanggal lahir.
+        $this->flushSession();
+        $this->followingRedirects()
+            ->post(route('portal.lookup'), [
+                'lookup_query' => '081200000802',
+                'lookup_birth_date' => '1990-05-05',
+            ])
+            ->assertOk()
+            ->assertSee($second->queue_code)
+            ->assertSee('Pantau Antrean Real-Time');
+
+        // Setelah kunjungan selesai, kartu Reservasi Aktif Anda otomatis hilang dari /reservasi.
+        $second->update(['status' => Visit::STATUS_SELESAI, 'finished_at' => now()]);
+        $this->get(route('portal.create'))
+            ->assertOk()
+            ->assertDontSee('Reservasi Aktif Anda');
+    }
 }

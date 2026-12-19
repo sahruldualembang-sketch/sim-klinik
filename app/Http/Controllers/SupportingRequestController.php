@@ -52,7 +52,13 @@ class SupportingRequestController extends Controller
         $doctor = auth()->user()->doctor;
         $visits = Visit::query()
             ->whereDate('visit_date', '>=', today()->subDays(7))
-            ->whereIn('status', [Visit::STATUS_DOKTER, Visit::STATUS_BAYAR])
+            ->whereIn('status', [
+                Visit::STATUS_MENUNGGU,
+                Visit::STATUS_DIPANGGIL,
+                Visit::STATUS_PERAWAT,
+                Visit::STATUS_DOKTER,
+                Visit::STATUS_BAYAR,
+            ])
             ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))
             ->with(['patient', 'polyclinic'])
             ->orderByDesc('visit_date')
@@ -65,7 +71,19 @@ class SupportingRequestController extends Controller
             $this->ensureDoctorOwns($selectedVisit);
         }
 
-        return view('supporting.create', compact('visits', 'selectedVisit', 'request'));
+        $visitBiodata = $visits->mapWithKeys(fn (Visit $v) => [$v->id => [
+            'name' => $v->patient?->name ?? '-',
+            'no_rm' => $v->patient?->no_rm ?? '-',
+            'age' => $v->patient?->age ?? '-',
+            'gender' => $v->patient?->gender_label ?? '-',
+            'phone' => $v->patient?->phone ?: '—',
+            'birth_date' => $v->patient?->birth_date?->format('d/m/Y') ?? '-',
+            'address' => $v->patient?->address ?: '—',
+            'allergies' => $v->patient?->allergies ?: 'Tidak ada',
+            'complaint' => $v->complaint ?: '',
+        ]]);
+
+        return view('supporting.create', compact('visits', 'selectedVisit', 'visitBiodata', 'request'));
     }
 
     public function store(SupportingRequestRequest $request, DocumentNumberService $numbers)
@@ -91,6 +109,8 @@ class SupportingRequestController extends Controller
             'doctor_id' => $visit->doctor_id ?? $doctor?->id,
             'type' => $data['type'],
             'examination_name' => $data['examination_name'],
+            'symptoms' => $data['symptoms'] ?? null,
+            'entry_reason' => $data['entry_reason'] ?? null,
             'clinical_notes' => $data['clinical_notes'] ?? null,
             'status' => 'menunggu',
         ]);

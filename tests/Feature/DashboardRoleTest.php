@@ -217,4 +217,22 @@ class DashboardRoleTest extends TestCase
         $response->assertViewHas('latestCall', fn ($visit) => $visit->id === $called->id);
         $response->assertSee('Panggilan terakhir');
     }
+
+    public function test_role_keuangan_dan_laboratorium_memiliki_hak_akses_sesuai_tugas(): void
+    {
+        $keuanganUser = $this->user('keuangan@klinik.test');
+        $labUser = $this->user('laboratorium@klinik.test');
+
+        // Keuangan melihat ringkasan keuangan di dashboard & bisa membuka laporan/kasir (view), tetapi tidak bisa bayar/verifikasi lab.
+        $this->actingAs($keuanganUser)->get(route('dashboard'))->assertOk()->assertSee('Pendapatan hari ini');
+        $this->actingAs($keuanganUser)->get(route('reports.index'))->assertOk();
+        $this->actingAs($keuanganUser)->get(route('cashier.index'))->assertOk();
+        $this->assertFalse($keuanganUser->can('invoices.pay'));
+
+        // Laboratorium bisa akses penunjang & verifikasi hasil, tetapi tidak melihat angka keuangan / laporan.
+        $this->actingAs($labUser)->get(route('supporting.index'))->assertOk();
+        $this->assertTrue($labUser->can('supporting.verify'));
+        $this->actingAs($labUser)->get(route('dashboard'))->assertOk()->assertDontSee('Pendapatan hari ini');
+        $this->actingAs($labUser)->get(route('reports.index'))->assertForbidden();
+    }
 }

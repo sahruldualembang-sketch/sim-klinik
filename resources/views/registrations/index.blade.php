@@ -55,7 +55,24 @@
         </form>
     </div>
 
-    <div class="card overflow-hidden">
+    <div class="card overflow-hidden" x-data="{
+        assignModal: null,
+        doctors: @js($doctors->map(fn ($d) => ['id' => $d->id, 'polyclinic_id' => $d->polyclinic_id, 'name' => $d->user?->name, 'specialization' => $d->specialization])->values()),
+        openAssign(visit) {
+            this.assignModal = {
+                id: visit.id,
+                action: visit.action,
+                patient: visit.patient,
+                queue_code: visit.queue_code,
+                polyclinic_id: String(visit.polyclinic_id || ''),
+                doctor_id: String(visit.doctor_id || ''),
+            };
+        },
+        filteredDoctors() {
+            if (!this.assignModal || !this.assignModal.polyclinic_id) return [];
+            return this.doctors.filter(d => String(d.polyclinic_id) === String(this.assignModal.polyclinic_id));
+        }
+    }">
         <div class="flex items-center justify-between px-5 pb-3 pt-5 sm:px-6">
             <div>
                 <h2 class="text-[14px] font-extrabold text-ink">Daftar kunjungan hari ini</h2>
@@ -108,13 +125,37 @@
                                 </td>
                                 <td>
                                     <p class="text-[11.5px] font-semibold">{{ $visit->polyclinic?->name }}</p>
-                                    <p class="text-[10px] font-medium text-faint">{{ $visit->doctor?->user?->name ?? '—' }}</p>
+                                    <p class="text-[10px] font-medium text-faint">{{ $visit->doctor?->user?->name ?? 'Belum dipilih' }}</p>
+                                    @if (str_contains((string) $visit->notes, 'Belum tahu') || str_contains((string) $visit->notes, 'Tidak tahu') || ! $visit->doctor_id)
+                                        <span class="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">Perlu konfirmasi poli/dokter</span>
+                                    @endif
                                 </td>
-                                <td><span class="chip capitalize">{{ $visit->visit_type }}</span></td>
+                                <td>
+                                    <span class="chip capitalize">{{ $visit->visit_type === 'asuransi' && $visit->bpjs_number ? 'BPJS' : $visit->visit_type }}</span>
+                                    @if ($visit->bpjs_number)
+                                        <p class="mt-1 text-[9px] font-medium text-faint">{{ $visit->bpjs_number }}</p>
+                                    @endif
+                                </td>
                                 <td class="text-[11px]">{{ $visit->check_in_at?->format('H:i') ?? '—' }}</td>
                                 <td><x-badge :status="$visit->status" /></td>
                                 <td class="text-right">
                                     <div class="flex justify-end gap-1">
+                                        @can('registrations.create')
+                                            @if (in_array($visit->status, [\App\Models\Visit::STATUS_MENUNGGU, \App\Models\Visit::STATUS_DIPANGGIL], true))
+                                                <button type="button"
+                                                        class="btn-secondary btn-sm"
+                                                        @click="openAssign(@js([
+                                                            'id' => $visit->id,
+                                                            'action' => route('registrations.assign', $visit),
+                                                            'patient' => $visit->patient?->name,
+                                                            'queue_code' => $visit->queue_code,
+                                                            'polyclinic_id' => $visit->polyclinic_id,
+                                                            'doctor_id' => $visit->doctor_id,
+                                                        ]))">
+                                                    Pilih Poli/Dokter
+                                                </button>
+                                            @endif
+                                        @endcan
                                         @if ($visit->status !== \App\Models\Visit::STATUS_BATAL)
                                             <a href="{{ route('registrations.ticket', $visit) }}" class="btn-soft btn-sm" title="Cetak karcis antrean untuk pasien">Karcis</a>
                                         @endif
@@ -135,5 +176,43 @@
             </div>
             <div class="border-t border-line px-4 py-3">{{ $visits->links() }}</div>
         @endif
+
+        <template x-if="assignModal">
+            <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" @click.self="assignModal = null">
+                <div class="card w-full max-w-md p-5">
+                    <h3 class="text-[14px] font-extrabold text-ink">Tentukan Poli & Dokter</h3>
+                    <p class="mt-0.5 text-[11px] font-medium text-muted">
+                        Pasien: <span class="font-bold text-ink" x-text="assignModal.patient"></span>
+                        (<span class="font-bold text-primary-700" x-text="assignModal.queue_code"></span>)
+                    </p>
+                    <form method="POST" :action="assignModal.action" class="mt-4 space-y-3">
+                        @csrf
+                        @method('PATCH')
+                        <div>
+                            <label class="label">Poli Tujuan</label>
+                            <select name="polyclinic_id" x-model="assignModal.polyclinic_id" @change="assignModal.doctor_id = ''" class="input" required>
+                                @foreach ($polyclinics as $poly)
+                                    <option value="{{ $poly->id }}">{{ $poly->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="label">Dokter</label>
+                            <select name="doctor_id" x-model="assignModal.doctor_id" class="input" required>
+                                <option value="">— Pilih dokter —</option>
+                                <template x-for="doc in filteredDoctors()" :key="doc.id">
+                                    <option :value="String(doc.id)" x-text="doc.name + (doc.specialization ? ' — ' + doc.specialization : '')"></option>
+                                </template>
+                            </select>
+                            <p class="mt-1 text-[9.5px] font-medium text-faint">Jika poli diubah, nomor antrean akan menyesuaikan poli baru.</p>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" class="btn-secondary btn-sm" @click="assignModal = null">Batal</button>
+                            <button type="submit" class="btn-primary btn-sm">Simpan Poli & Dokter</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </template>
     </div>
 </x-app-layout>

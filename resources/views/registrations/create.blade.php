@@ -196,14 +196,17 @@
                             <p class="hint" x-show="!polyclinic">Pilih poli terlebih dahulu.</p>
                         </div>
 
-                        <div>
+                        <div x-data="{ visitType: @js(old('visit_type', 'umum')) }">
                             <label for="visit_type" class="label">Jenis kunjungan <span class="text-danger">*</span></label>
-                            <select id="visit_type" name="visit_type" class="input" required>
-                                <option value="umum" @selected(old('visit_type', 'umum') === 'umum')>Umum</option>
-                                {{-- Opsi "Asuransi" disembunyikan: belum ada arahan soal BPJS.
-                                     Nilai "asuransi" tetap ada di validasi/model agar data lama tetap tampil. --}}
-                                <option value="kontrol" @selected(old('visit_type') === 'kontrol')>Kontrol</option>
+                            <select id="visit_type" name="visit_type" x-model="visitType" class="input" required>
+                                <option value="umum">Umum</option>
+                                <option value="asuransi">BPJS / Asuransi</option>
+                                <option value="kontrol">Kontrol</option>
                             </select>
+                            <div x-show="visitType === 'asuransi'" x-cloak class="mt-2">
+                                <label for="bpjs_number" class="label">No. BPJS (opsional)</label>
+                                <input id="bpjs_number" name="bpjs_number" type="text" inputmode="numeric" maxlength="30" value="{{ old('bpjs_number') }}" class="input" placeholder="Nomor kartu BPJS">
+                            </div>
                         </div>
                         <div class="sm:col-span-2">
                             <label for="complaint" class="label">Keluhan awal</label>

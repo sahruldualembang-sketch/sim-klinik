@@ -201,6 +201,10 @@
                         <dd class="max-w-[180px] truncate text-right font-semibold text-ink">{{ $patient->email ?: '—' }}</dd>
                     </div>
                     <div class="flex justify-between gap-3">
+                        <dt class="font-semibold text-faint">No. BPJS</dt>
+                        <dd class="text-right font-semibold text-ink">{{ $patient->bpjs_number ?: '—' }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
                         <dt class="font-semibold text-faint">Status</dt>
                         <dd class="text-right">
                             @if ($patient->is_active)

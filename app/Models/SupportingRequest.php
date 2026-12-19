@@ -9,7 +9,7 @@ class SupportingRequest extends Model
 {
     protected $fillable = [
         'no_permintaan', 'visit_id', 'doctor_id', 'type', 'examination_name',
-        'clinical_notes', 'status', 'result', 'result_file', 'verified_by', 'verified_at',
+        'clinical_notes', 'symptoms', 'entry_reason', 'status', 'result', 'result_file', 'verified_by', 'verified_at',
     ];
 
     protected function casts(): array

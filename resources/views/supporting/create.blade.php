@@ -13,15 +13,22 @@
     </x-page-header>
 
     <form method="POST" action="{{ route('supporting.store') }}" class="grid grid-cols-1 gap-4 xl:grid-cols-3"
-          x-data="{ type: @js($selectedType) }">
+          x-data="{
+              type: @js($selectedType),
+              visitId: @js((string) old('visit_id', $selectedVisit?->id ?? '')),
+              biodata: @js($visitBiodata),
+              currentPatient() {
+                  return this.visitId && this.biodata[this.visitId] ? this.biodata[this.visitId] : null;
+              }
+          }">
         @csrf
 
         <div class="space-y-4 xl:col-span-2">
             <div class="card card-pad">
-                <h2 class="text-[13.5px] font-extrabold text-ink">Pilih kunjungan</h2>
+                <h2 class="text-[13.5px] font-extrabold text-ink">Biodata & kunjungan pasien</h2>
                 <div class="mt-3">
                     <label for="visit_id" class="label">Kunjungan pasien <span class="text-danger">*</span></label>
-                    <select id="visit_id" name="visit_id" class="input" required>
+                    <select id="visit_id" name="visit_id" x-model="visitId" class="input" required>
                         <option value="">Pilih kunjungan</option>
                         @foreach ($visits as $visit)
                             <option value="{{ $visit->id }}" @selected((string) old('visit_id', $selectedVisit?->id) === (string) $visit->id)>
@@ -32,15 +39,26 @@
                     @error('visit_id') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
                 </div>
 
-                @if ($selectedVisit)
-                    <div class="mt-3 flex items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 p-3">
-                        <span class="grid h-9 w-9 place-items-center rounded-full bg-primary-600 text-[10px] font-extrabold text-white">{{ initials($selectedVisit->patient?->name) }}</span>
-                        <div>
-                            <p class="text-[11.5px] font-extrabold text-ink">{{ $selectedVisit->patient?->name }}</p>
-                            <p class="text-[10px] font-semibold text-primary-700">{{ $selectedVisit->patient?->no_rm }} · {{ $selectedVisit->patient?->age }} tahun</p>
+                <template x-if="currentPatient()">
+                    <div class="mt-3 rounded-xl border border-primary-200 bg-primary-50/70 p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[12.5px] font-extrabold text-ink" x-text="currentPatient().name"></p>
+                                <p class="text-[10px] font-bold text-primary-700">
+                                    <span x-text="currentPatient().no_rm"></span> ·
+                                    <span x-text="currentPatient().age + ' thn'"></span> ·
+                                    <span x-text="currentPatient().gender"></span>
+                                </p>
+                            </div>
+                            <span class="badge bg-white text-primary-700" x-text="'Lahir: ' + currentPatient().birth_date"></span>
+                        </div>
+                        <div class="mt-2.5 grid grid-cols-1 gap-2 border-t border-primary-200/70 pt-2.5 text-[10.5px] sm:grid-cols-3">
+                            <div><span class="font-semibold text-muted">No. HP:</span> <span class="font-bold text-ink" x-text="currentPatient().phone"></span></div>
+                            <div><span class="font-semibold text-muted">Alergi:</span> <span class="font-bold text-ink" x-text="currentPatient().allergies"></span></div>
+                            <div><span class="font-semibold text-muted">Alamat:</span> <span class="font-bold text-ink" x-text="currentPatient().address"></span></div>
                         </div>
                     </div>
-                @endif
+                </template>
             </div>
 
             <div class="card card-pad">
@@ -76,8 +94,18 @@
                 </div>
 
                 <div class="mt-4">
-                    <label for="clinical_notes" class="label">Catatan klinis</label>
-                    <textarea id="clinical_notes" name="clinical_notes" rows="3" class="input" placeholder="Indikasi pemeriksaan, diagnosis kerja, atau pertanyaan klinis…">{{ old('clinical_notes') }}</textarea>
+                    <label for="symptoms" class="label">Gejala / keluhan pasien masuk unit</label>
+                    <textarea id="symptoms" name="symptoms" rows="2" class="input" placeholder="Contoh: Demam tinggi 3 hari, nyeri dada, sesak napas…">{{ old('symptoms', $selectedVisit?->complaint) }}</textarea>
+                </div>
+
+                <div class="mt-4">
+                    <label for="entry_reason" class="label">Alasan masuk Laboratorium / Radiologi</label>
+                    <textarea id="entry_reason" name="entry_reason" rows="2" class="input" placeholder="Contoh: Skrining infeksi, evaluasi paru-paru, kontrol gula darah…">{{ old('entry_reason') }}</textarea>
+                </div>
+
+                <div class="mt-4">
+                    <label for="clinical_notes" class="label">Catatan klinis tambahan</label>
+                    <textarea id="clinical_notes" name="clinical_notes" rows="2" class="input" placeholder="Indikasi pemeriksaan, diagnosis kerja, atau pertanyaan klinis…">{{ old('clinical_notes') }}</textarea>
                 </div>
             </div>
 

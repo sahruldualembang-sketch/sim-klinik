@@ -21,6 +21,7 @@ class PatientRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'nik' => ['nullable', 'digits:16', Rule::unique('patients', 'nik')->ignore($patient?->id)],
+            'bpjs_number' => ['nullable', 'string', 'max:30'],
             'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', 'in:L,P'],
             'phone' => ['nullable', 'string', 'max:30'],

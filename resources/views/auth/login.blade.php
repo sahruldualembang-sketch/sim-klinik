@@ -72,6 +72,8 @@
                 ['Kasir', 'kasir@klinik.test'],
                 ['Perawat', 'perawat@klinik.test'],
                 ['Pemilik', 'pemilik@klinik.test'],
+                ['Keuangan', 'keuangan@klinik.test'],
+                ['Laboratorium', 'laboratorium@klinik.test'],
             ] as [$label, $demoEmail])
                 <button type="button"
                         @click="email = '{{ $demoEmail }}'; password = 'password'; $nextTick(() => $refs.loginForm.requestSubmit())"

@@ -14,7 +14,7 @@ class Patient extends Model
     use LogsActivity, SoftDeletes;
 
     protected $fillable = [
-        'no_rm', 'nik', 'name', 'birth_date', 'gender', 'phone', 'email',
+        'no_rm', 'nik', 'bpjs_number', 'name', 'birth_date', 'gender', 'phone', 'email',
         'address', 'city', 'blood_type', 'responsible_name', 'responsible_relation',
         'responsible_phone', 'allergies', 'notes', 'is_active',
     ];
@@ -40,6 +40,11 @@ class Patient extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class)->latest();
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(Referral::class)->latest();
     }
 
     protected function age(): Attribute

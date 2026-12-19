@@ -120,9 +120,9 @@ class DashboardController extends Controller
         ];
 
         // D-2: widget keuangan hanya untuk peran yang berhak melihat angka
-        // keuangan (admin, kasir, pemilik). Peran lain tetap melihat antrean,
-        // jadwal, dan tren kunjungan tanpa angka keuangan apa pun.
-        $showFinance = auth()->user()?->hasAnyRole(['admin', 'kasir', 'pemilik']) ?? false;
+        // keuangan (admin, kasir, keuangan, pemilik). Peran lain tetap melihat
+        // antrean, jadwal, dan tren kunjungan tanpa angka keuangan apa pun.
+        $showFinance = auth()->user()?->hasAnyRole(['admin', 'kasir', 'keuangan', 'pemilik']) ?? false;
 
         return view('dashboard', compact(
             'visitsToday', 'visitsYesterday', 'activeQueue', 'completedToday', 'patientsTotal',

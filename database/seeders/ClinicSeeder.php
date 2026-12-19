@@ -23,6 +23,8 @@ class ClinicSeeder extends Seeder
             ['name' => 'Fajar Nugroho', 'email' => 'kasir@klinik.test', 'role' => 'kasir', 'phone' => '0812-1000-0004'],
             ['name' => 'Siti Rahma', 'email' => 'farmasi@klinik.test', 'role' => 'farmasi', 'phone' => '0812-1000-0005'],
             ['name' => 'H. Bambang Wijaya', 'email' => 'pemilik@klinik.test', 'role' => 'pemilik', 'phone' => '0812-1000-0006'],
+            ['name' => 'Rizky Pratama', 'email' => 'keuangan@klinik.test', 'role' => 'keuangan', 'phone' => '0812-1000-0007'],
+            ['name' => 'Nadia Putri, A.Md.AK', 'email' => 'laboratorium@klinik.test', 'role' => 'laboratorium', 'phone' => '0812-1000-0008'],
         ];
 
         foreach ($staff as $person) {

@@ -19,6 +19,9 @@
             @can('prescriptions.create')
                 <a href="{{ route('prescriptions.create', ['visit_id' => $visit->id]) }}" class="btn-primary"><x-icon name="pill" class="h-4 w-4" /> Buat Resep</a>
             @endcan
+            @can('medical-records.update')
+                <a href="{{ route('referrals.create', ['visit_id' => $visit->id]) }}" class="btn-secondary"><x-icon name="arrow-up-right" class="h-4 w-4" /> Rujuk Pasien</a>
+            @endcan
         </x-slot>
     </x-page-header>
 
@@ -202,6 +205,33 @@
                         </div>
                     @empty
                         <p class="px-5 pb-5 text-[10.5px] font-medium text-muted">Belum ada permintaan.</p>
+                    @endforelse
+                </div>
+
+                <div class="card overflow-hidden">
+                    <div class="flex items-center justify-between px-5 pb-2 pt-4">
+                        <h3 class="text-[12.5px] font-extrabold text-ink">Rujukan pasien</h3>
+                        @can('medical-records.update')
+                            <a href="{{ route('referrals.create', ['visit_id' => $visit->id]) }}" class="text-[10px] font-bold text-primary-600">+ Rujuk</a>
+                        @endcan
+                    </div>
+                    @forelse ($visit->referrals as $referral)
+                        <div class="flex items-center justify-between border-t border-line px-5 py-3">
+                            <div class="min-w-0">
+                                <p class="truncate text-[10.5px] font-bold text-ink">
+                                    {{ $referral->type === 'internal' ? ($referral->targetPolyclinic?->name ?? 'Poli') : $referral->external_facility }}
+                                </p>
+                                <p class="text-[9px] font-medium text-faint">
+                                    {{ $referral->type === 'internal' ? 'Internal' : 'Eksternal' }} · {{ $referral->no_rujukan }}
+                                    @if ($referral->targetVisit)
+                                        · Antrean {{ $referral->targetVisit->queue_code }}
+                                    @endif
+                                </p>
+                            </div>
+                            <a href="{{ route('referrals.pdf', $referral) }}" target="_blank" class="btn-ghost btn-sm">PDF</a>
+                        </div>
+                    @empty
+                        <p class="px-5 pb-5 text-[10.5px] font-medium text-muted">Belum ada rujukan.</p>
                     @endforelse
                 </div>
             </div>

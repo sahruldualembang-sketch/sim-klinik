@@ -10,8 +10,10 @@ use App\Models\Service;
 use App\Models\User;
 use App\Services\AnnouncementService;
 use App\Support\SettingCache;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class SettingController extends Controller
 {
@@ -55,10 +57,36 @@ class SettingController extends Controller
         // halaman terlihat normal padahal tidak akan ada suara sama sekali.
         $announceReadiness = $announce->readiness();
 
+        $portalUrl = route('portal.create');
+        $portalQrSvg = (string) QrCode::format('svg')->size(180)->margin(1)->generate($portalUrl);
+
         return view('settings.edit', compact(
             'settings', 'polyclinics', 'services', 'doctors', 'doctorUsers',
-            'days', 'outputDevice', 'announceReadiness',
+            'days', 'outputDevice', 'announceReadiness', 'portalUrl', 'portalQrSvg',
         ));
+    }
+
+    /**
+     * Unduh poster A4 QR Code Pendaftaran Online untuk ditempel di klinik.
+     */
+    public function portalQrPdf()
+    {
+        abort_unless(auth()->user()->can('settings.view'), 403);
+
+        $clinic = setting();
+        $portalUrl = route('portal.create');
+        $qrFormat = extension_loaded('imagick') ? 'png' : 'svg';
+        $qrMime = $qrFormat === 'png' ? 'image/png' : 'image/svg+xml';
+        $qrCode = base64_encode((string) QrCode::format($qrFormat)->size(260)->margin(1)->generate($portalUrl));
+
+        $pdf = Pdf::loadView('settings.portal-qr-pdf', [
+            'clinic' => $clinic,
+            'portalUrl' => $portalUrl,
+            'qrCode' => $qrCode,
+            'qrMime' => $qrMime,
+        ])->setPaper('a4');
+
+        return $pdf->stream('qr-pendaftaran-online.pdf');
     }
 
     public function update(ClinicSettingRequest $request)

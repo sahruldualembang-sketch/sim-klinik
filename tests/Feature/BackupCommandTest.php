@@ -72,9 +72,9 @@ class BackupCommandTest extends TestCase
         $users = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
         $tables = (int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")->fetchColumn();
 
-        // ClinicSeeder membuat 10 pengguna demo; database hasil restore
+        // ClinicSeeder membuat 12 pengguna demo; database hasil restore
         // harus memuat seluruh tabel aplikasi.
-        $this->assertSame(10, $users);
+        $this->assertSame(12, $users);
         $this->assertGreaterThan(10, $tables);
     }
 

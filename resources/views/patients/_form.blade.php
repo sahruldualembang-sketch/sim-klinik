@@ -31,6 +31,11 @@
                     @error('nik') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="bpjs_number" class="label">No. BPJS (opsional)</label>
+                    <input id="bpjs_number" name="bpjs_number" type="text" inputmode="numeric" maxlength="30" value="{{ old('bpjs_number', $patient->bpjs_number ?? '') }}" class="input" placeholder="Nomor kartu BPJS">
+                    @error('bpjs_number') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="birth_date" class="label">Tanggal lahir <span class="text-danger">*</span></label>
                     <input id="birth_date" name="birth_date" type="date" value="{{ old('birth_date', isset($patient) ? $patient->birth_date?->format('Y-m-d') : '') }}" max="{{ today()->subDay()->toDateString() }}" class="input" required>
                     @error('birth_date') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror

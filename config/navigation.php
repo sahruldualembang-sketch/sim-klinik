@@ -19,6 +19,7 @@ return [
             ['label' => 'Pemeriksaan & Tindakan', 'route' => 'procedures.index', 'icon' => 'stethoscope', 'permission' => 'procedures.view', 'match' => 'procedures.*'],
             ['label' => 'Resep', 'route' => 'prescriptions.index', 'icon' => 'pill', 'permission' => 'prescriptions.view', 'match' => 'prescriptions.*'],
             ['label' => 'Penunjang', 'route' => 'supporting.index', 'icon' => 'flask', 'permission' => 'supporting.view', 'match' => 'supporting.*'],
+            ['label' => 'Rujukan', 'route' => 'referrals.index', 'icon' => 'arrow-up-right', 'permission' => 'medical-records.view', 'match' => 'referrals.*'],
         ],
     ],
     [

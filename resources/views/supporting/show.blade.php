@@ -41,10 +41,26 @@
                     </div>
                 </div>
 
-                @if ($supporting->clinical_notes)
-                    <div class="mt-3 rounded-xl border border-line p-3.5">
-                        <p class="text-[9px] font-bold uppercase tracking-wider text-faint">Catatan klinis</p>
-                        <p class="mt-1 whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink/80">{{ $supporting->clinical_notes }}</p>
+                @if ($supporting->symptoms || $supporting->entry_reason || $supporting->clinical_notes)
+                    <div class="mt-3 space-y-2.5">
+                        @if ($supporting->symptoms)
+                            <div class="rounded-xl border border-line p-3.5">
+                                <p class="text-[9px] font-bold uppercase tracking-wider text-faint">Gejala / keluhan masuk unit</p>
+                                <p class="mt-1 whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink/80">{{ $supporting->symptoms }}</p>
+                            </div>
+                        @endif
+                        @if ($supporting->entry_reason)
+                            <div class="rounded-xl border border-line p-3.5">
+                                <p class="text-[9px] font-bold uppercase tracking-wider text-faint">Alasan masuk {{ $supporting->type_label }}</p>
+                                <p class="mt-1 whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink/80">{{ $supporting->entry_reason }}</p>
+                            </div>
+                        @endif
+                        @if ($supporting->clinical_notes)
+                            <div class="rounded-xl border border-line p-3.5">
+                                <p class="text-[9px] font-bold uppercase tracking-wider text-faint">Catatan klinis</p>
+                                <p class="mt-1 whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink/80">{{ $supporting->clinical_notes }}</p>
+                            </div>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -99,6 +115,7 @@
                                 <div>
                                     <label class="label">Lampiran hasil <span class="font-medium text-faint">(PDF/JPG, maks 2 MB)</span></label>
                                     <input type="file" name="result_file" accept=".pdf,.jpg,.jpeg,.png" class="input py-2">
+                                    @error('result_file') <p class="mt-1 text-[11px] font-semibold text-danger">{{ $message }}</p> @enderror
                                 </div>
                             </div>
                             <div>

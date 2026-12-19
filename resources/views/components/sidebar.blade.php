@@ -9,6 +9,8 @@
         'perawat' => 'Perawat',
         'dokter' => 'Dokter',
         'kasir' => 'Kasir',
+        'keuangan' => 'Keuangan',
+        'laboratorium' => 'Laboratorium',
         'farmasi' => 'Petugas Farmasi',
         'pemilik' => 'Pemilik Klinik',
         default => 'Pengguna',

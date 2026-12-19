@@ -57,7 +57,14 @@ class RolePermissionSeeder extends Seeder
             ],
             'kasir' => [
                 'dashboard.view', 'patients.view', 'invoices.view', 'invoices.create',
-                'invoices.pay', 'reports.view', 'reports.export',
+                'invoices.pay',
+            ],
+            'keuangan' => [
+                'dashboard.view', 'patients.view', 'invoices.view',
+                'reports.view', 'reports.export',
+            ],
+            'laboratorium' => [
+                'dashboard.view', 'patients.view', 'supporting.view', 'supporting.create', 'supporting.verify',
             ],
             'farmasi' => [
                 'dashboard.view', 'patients.view', 'prescriptions.view', 'prescriptions.dispense',
